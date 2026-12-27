@@ -13,6 +13,7 @@ import { ratListe } from './rat.js';
 import { checkKarte } from '../monatscheck.js';
 import { datumVon, plusTage, montag, kurzesDatum, tageBis, MONATE } from '../zeit.js';
 import { tresor } from '../tresor.js';
+import { POSITIONEN } from '../profil.js';
 import * as S from '../stand.js';
 
 const messe = z => messungen(z, { tests: S.training().tests, einheiten: S.einheiten() });
@@ -23,18 +24,35 @@ export function zeichne(el) {
   const h = S.heute(), e = S.einheiten(), s = S.serie(), von = plusTage(h, -28), rek = alleRekorde();
   zeige($('#f-oben', el), html`<header class="kopf"><div><p class="datum">${e.length ? `${e.length} ${e.length === 1 ? 'Training' : 'Trainings'} bisher` : 'Hier wächst dein Verlauf'}</p><h1>Fortschritt</h1></div></header>
     <div class="kpis"><div><span class="kpizahl"><b class="ziffern">${s.wochen}</b>${ICON.flamme}</span><small>Wochen in Folge</small></div><div><b class="ziffern">${e.filter(x => x.datum > von).length}</b><small>Trainings in 4 Wochen</small></div><div><b class="ziffern">${rek.filter(r => r.datum > von).length}</b><small>Bestwerte in 4 Wochen</small></div></div>`);
-  const ids = [...new Set([...e].sort((a, b) => b.datum.localeCompare(a.datum)).flatMap(x => x.uebungen.map(y => y.uebung)))].filter(id => !['Aufwärmen'].includes(uebung(id).gruppe)), ar = S.arbeiten(), vor = S.vorschlaege(), z = S.ziele();
+  const ids = [...new Set([...e].sort((a, b) => b.datum.localeCompare(a.datum)).flatMap(x => x.uebungen.map(y => y.uebung)))].filter(id => !['Aufwärmen', 'Ausdauer'].includes(uebung(id).gruppe)), ar = S.arbeiten(), vor = S.vorschlaege(), z = S.ziele();
   zeige($('#f-links', el), html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Ziele</h2><button class="textknopf gross" data-akt="zielNeu">Neu</button></div>${z.length ? z.map(zielKarte) : html`<p class="hinweis">Ein Ziel bekommt einen Plan, Tests und eine Prognose. Zum Beispiel höher springen.</p><button class="knopf zweit" data-akt="zielNeu">Ziel setzen</button>`}</section>
     ${vor.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Vorschläge</h2></div>${ratListe(vor)}</section>` : ''}
+    ${ausdauerKarte()}
     <section class="karte"><div class="kopfzeile"><h2 class="titel">Übungen</h2><small class="neben">8 Wochen</small></div>${ids.length ? html`<div class="ueliste">${ids.slice(0, 14).map(id => { const u = uebung(id), v = S.verlaufVon(id), t = trend(v, h), b = v.reduce((a, x) => (!a || x.wert > a.wert ? x : a), null); return html`<button class="uezeile" data-akt="uebungVerlauf" data-id="${id}"><span class="uebild">${figur(id)}</span><span class="uetext"><b class="name">${kurzName(id)}</b><small class="ziffern">${b ? `Best ${satzText(u, b.best)}` : ''}</small></span>${linie(v.slice(-10).map(x => x.wert), { b: 56, farbe: (t ?? 0) < -1 ? 'var(--orange)' : 'var(--gruen)' })}<span class="proz ziffern">${t == null ? '' : `${t > 0 ? '+' : ''}${Math.round(t)} %`}</span></button>`; })}</div>` : html`<p class="hinweis">Nach dem ersten Training siehst du hier Bestwerte und Trends.</p>`}</section>`);
   zeichneKoerper($('#f-koerper', el), 'fortschritt');
   const b = balance(e, von), max = Math.max(12, ...Object.values(b));
   zeige($('#f-rechts', el), html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Balance</h2><small class="neben">Sätze in 4 Wochen</small></div><div class="balken">${Object.entries(b).map(([k, n]) => html`<div><span>${k}</span><i><u style="width:${n / max * 100}%"></u></i><b class="ziffern">${n}</b></div>`)}</div></section>
+    ${profilKarte()}
     ${ar.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Daran arbeiten</h2></div><div class="arbeit">${ar.map(a => html`<div><b>${a.titel}</b><p>${a.text}</p></div>`)}</div></section>` : ''}
     ${kalender()}
     ${rek.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Rekorde</h2></div><div class="rekorde">${rek.slice(0, 5).map(r => { const u = uebung(r.uebung); return html`<div>${ICON.pokal}<span><b>${u.name}</b><small class="ziffern">${satzText(u, r.satz)} · ${kurzesDatum(r.datum)}</small></span></div>`; })}</div></section>` : ''}
     ${checkKarte()}
     ${e.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Letzte Trainings</h2></div><div class="gruppe glatt">${[...e].sort((x, y) => (y.datum + y.beginn).localeCompare(x.datum + x.beginn)).slice(0, 6).map(x => html`<button class="gzl" data-akt="einheitZeigen" data-id="${x.id}"><span class="links">${x.name}<small>${kurzesDatum(x.datum)} · ${satzZahl(x)} Sätze${x.min ? ` · ${x.min} Min` : ''}</small></span>${PFEIL}</button>`)}</div></section>` : ''}`);
+}
+/** Minuten Laufen und Hockey je Woche, acht Wochen. */
+function ausdauerKarte() {
+  const l = S.laufWochen(), max = Math.max(60, ...l.map(x => x.lauf + x.sport)), j = l.at(-1), min = x => `${Math.round(x)} Min`;
+  return html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Ausdauer</h2><small class="neben">Minuten pro Woche</small></div>
+    <div class="laufbalken" role="img" aria-label="${l.map(x => `Woche ab ${kurzesDatum(x.w)}: Laufen ${min(x.lauf)}, Hockey ${min(x.sport)}`).join('; ')}">${l.map((x, i) => html`<div class="${i === l.length - 1 ? 'jetzt' : ''}"><b class="ziffern">${x.lauf + x.sport ? Math.round(x.lauf + x.sport) : ''}</b><span><i class="lf" style="height:${x.lauf / max * 100}%"></i><i class="sp" style="height:${x.sport / max * 100}%"></i></span><small>${Number(x.w.slice(8))}.${Number(x.w.slice(5, 7))}.</small></div>`)}</div>
+    <p class="legende"><span class="gr">Laufen</span><span class="bl">Hockey und Spiele</span></p>
+    <p class="hinweis">Diese Woche ${min(j.lauf)} gelaufen${j.hart ? `, davon ${min(j.hart)} hart` : ''}, dazu ${min(j.sport)} Hockey.</p></section>`;
+}
+/** „Dein Profil“: Position, Stärken, Schwächen, Gefühl. Verglichen wird nur mit dir selbst. */
+function profilKarte() {
+  const p = S.profil(), pos = POSITIONEN[S.plan().regeln?.position], g = p.gefuehl, zl = (l, k) => l.map(x => html`<li class="${k}"><span>${k === 'gut' ? ICON.auf : ICON.ziel}</span><p><b>${x.titel}</b> ${x.text}</p></li>`);
+  return html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Dein Profil</h2><button class="textknopf gross" data-akt="position">${pos ? pos.name : 'Position wählen'}</button></div>
+    ${p.stark.length || p.schwach.length ? html`<ul class="profil">${zl(p.stark, 'gut')}${zl(p.schwach, 'offen')}</ul>` : html`<p class="hinweis">Nach etwa vier Trainings stehen hier deine Stärken und wo noch Luft ist.</p>`}
+    ${g.n >= 10 ? html`<div class="gefuehl"><small>So fühlten sich deine Sätze an (4 Wochen)</small><div>${[['l', 'leicht'], ['p', 'passt'], ['h', 'hart']].map(([k, t]) => html`<span><b class="ziffern">${Math.round(g[k] * 100)} %</b>${t}</span>`)}</div></div>` : ''}</section>`;
 }
 /** Streak-Kalender: eine Zeile je Woche, zehn Wochen. */
 function kalender() {
@@ -54,22 +72,22 @@ function zielKarte(z) {
     ${p ? html`<span class="prog">Wenn du dranbleibst: <b class="ziffern">${wert(z, p.amEnde)}</b> am ${kurzesDatum(p.endeAm)}</span>` : ''}</button>`;
 }
 aktionen.zielNeu = () => {
-  const b = blatt({ titel: 'Neues Ziel', abbruch: true, inhalt: html`<div class="gruppe">${Object.entries(ZIELARTEN).map(([k, a]) => html`<button class="gzl bildzl" data-art="${k}"><span class="uebild">${figur(a.bild)}</span><span class="links">${a.name}<small>${{ sprung: 'Fertiger 12-Wochen-Plan mit Tests', kraft: 'Eine Übung schwerer schaffen', wdh: 'Zum Beispiel 10 Klimmzüge', frei: 'Claude recherchiert und macht den Plan' }[k]}</small></span>${PFEIL}</button>`)}</div>` });
+  const b = blatt({ titel: 'Neues Ziel', abbruch: true, inhalt: html`<div class="gruppe">${['ausdauer', 'sprung', 'wdh', 'kraft', 'frei'].map(k => [k, ZIELARTEN[k]]).map(([k, a]) => html`<button class="gzl bildzl" data-art="${k}"><span class="uebild">${figur(a.bild)}</span><span class="links">${a.name}<small>${{ ausdauer: '8 Wochen mit Intervallen und Tests', sprung: 'Fertiger 12-Wochen-Plan mit Tests', kraft: 'Eine Übung schwerer schaffen', wdh: 'Zum Beispiel 10 Klimmzüge', frei: 'Claude recherchiert und macht den Plan' }[k]}</small></span>${PFEIL}</button>`)}</div>` });
   b.el.addEventListener('click', e => { const k = e.target.closest('[data-art]')?.dataset.art; if (!k) return; b.zu(); if (k === 'kraft' || k === 'wdh') waehleUebung({ titel: 'Welche Übung?', vorschlaege: k === 'kraft' ? ['bankdruecken', 'kniebeugen', 'rudern'] : ['klimmzuege', 'liegestuetze', 'dips'], beiWahl: id => zielForm(k, id) }); else zielForm(k); });
 };
 function zielForm(art, id = null) {
   const a = ZIELARTEN[art], u = id && uebung(id), v = id ? S.verlaufVon(id).at(-1) : null, start = v ? (u.art === 'gewicht' ? Math.round(v.wert) : v.best.wdh) : '';
   formular({ titel: u?.name ?? a.name, werte: { titel: u ? `${u.name}: ${a.name.toLowerCase()}` : a.titel, start, einheit: a.einheit, bis: plusTage(S.heute(), a.wochen * 7) },
-    felder: [{ name: 'titel', text: 'Ziel' }, { name: 'start', text: art === 'sprung' ? 'Sprunghöhe jetzt (cm)' : `Jetzt${u?.art === 'gewicht' ? ' (1 Wdh, geschätzt)' : ''}`, zahl: true, platz: art === 'sprung' ? 'später' : '' }, { name: 'ziel', text: 'Ziel', zahl: true }, ...(art === 'frei' ? [{ name: 'einheit', text: 'Einheit', platz: 's, cm, km' }] : []), { name: 'bis', text: 'Bis wann', art: 'date' }],
+    felder: [{ name: 'titel', text: 'Ziel' }, { name: 'start', text: a.jetztText ?? `Jetzt${u?.art === 'gewicht' ? ' (1 Wdh, geschätzt)' : ''}`, zahl: true, platz: a.test ? 'später' : '' }, { name: 'ziel', text: 'Ziel', zahl: true }, ...(art === 'frei' ? [{ name: 'einheit', text: 'Einheit', platz: 's, cm, km' }] : []), { name: 'bis', text: 'Bis wann', art: 'date' }],
     oben: html`<p class="hinweis">${a.testText}</p>`,
     speichern: w => {
       if (!w.titel) return 'Wie heißt das Ziel?';
       const zi = zahl(w.ziel), st = zahl(w.start); if (art !== 'frei' && zi == null) return 'Welchen Wert willst du schaffen?';
       if (art !== 'frei' && st != null && zi <= st) return 'Das Ziel sollte höher sein als jetzt.';
       const z = S.speichere('ziele', 'ziele', { id: neueId(), art, titel: w.titel, ...(id && { uebung: id }), ...(a.test && { test: a.test }), einheit: u ? (u.art === 'gewicht' ? 'kg' : u.art === 'zeit' ? 's' : 'Wdh') : w.einheit ?? a.einheit, start: st, ziel: zi, bis: w.bis, seit: S.heute(), ...(a.phasen && { plan: { phasen: a.phasen, quellen: a.quellen, von: 'app' } }) });
-      if (st != null && a.test) S.speichere('training', 'tests', { datum: S.heute(), name: a.test, wert: st, einheit: 'cm' });
-      if (art === 'sprung' || art === 'frei') S.speichere('inbox', 'eintraege', { text: `Neues Ziel: ${w.titel}. Bitte recherchieren und den Plan dazu schreiben.`, art: 'ziel', ziel: z.id, status: 'neu', erstellt: new Date().toISOString() });
-      meldung((art === 'sprung' || art === 'frei') && tresor() ? 'Ziel gesetzt. Claude recherchiert dazu' : 'Ziel gesetzt');
+      if (st != null && a.test) S.speichere('training', 'tests', { datum: S.heute(), name: a.test, wert: st, einheit: a.einheit });
+      if (a.phasen || art === 'frei') S.speichere('inbox', 'eintraege', { text: `Neues Ziel: ${w.titel}. Bitte recherchieren und den Plan dazu schreiben.`, art: 'ziel', ziel: z.id, status: 'neu', erstellt: new Date().toISOString() });
+      meldung((a.phasen || art === 'frei') && tresor() ? 'Ziel gesetzt. Claude recherchiert dazu' : 'Ziel gesetzt');
     } });
 }
 aktionen.zielZeigen = b0 => {

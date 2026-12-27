@@ -53,7 +53,7 @@ test('schreiben: Antwort verschlüsselt auf main, Plan geändert, zweimal schade
   const t = await auf(z, 'trainer'), i = await auf(z, 'inbox'), p = JSON.parse(git(z, 'show', 'main:gym-daten/plan.json'));
   assert.ok(t.nachrichten.find(n => n.id === 'n3').beantwortet); assert.equal(t.nachrichten.at(-2).text, 'Danach machen wir Beine.'); assert.equal(i.eintraege[0].status, 'erledigt');
   assert.ok(!git(z, 'show', 'main:gym-daten/trainer.json').includes('Beine'), 'Chat steht nicht offen da');
-  assert.equal(p.beispiel, false); assert.equal(p.einheiten[2].uebungen[0].uebung, 'glute_bridge');
+  assert.equal(p.beispiel, false); assert.equal(p.einheiten.find(e => e.id === 'beine').uebungen[0].uebung, 'glute_bridge');
   assert.match(lauf(z, 'schreibe', a).text, /gepusht|nichts zu ändern/);
   git(z, 'fetch', '-q'); git(z, 'branch', '-f', 'main', 'origin/main');
   assert.equal((await auf(z, 'trainer')).nachrichten.length, t.nachrichten.length); assert.equal(JSON.parse(git(z, 'show', 'main:gym-daten/vorschlaege.json')).vorschlaege.length, 1);

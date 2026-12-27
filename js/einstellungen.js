@@ -1,5 +1,7 @@
 // Einstellungen: Verbindung zur Zentrale, Passwörter, Ton. Dazu der Statuspunkt unten auf „Heute“.
-import { html, zeige, $ } from './hilfe.js';
+import { html, zeige, $, PFEIL } from './hilfe.js';
+import { istAusdauer } from './uebungen.js';
+import { POSITIONEN } from './profil.js';
 import { geraet, ersetze, LEER, kopie } from './speicher.js';
 import { schluessel } from './github.js';
 import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, pruefeTresor, pruefeGesundheit, fehlerText } from './sync.js';
@@ -43,8 +45,10 @@ aktionen.einstellungen = () => {
         ${da && tresor() ? html`<h3>3. Athlytic</h3>${gesundheitsTresor() ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>Kommt über den Kurzbefehl des Dashboards</small></span></div><button class="gzl" data-gesweg><span class="links rottext">Trennen</span></button></div>`
           : html`<form data-ges class="block"><p class="hinweis">Einmal das <b>Gesundheits-Passwort vom Dashboard</b> eingeben. Die App liest damit die Werte, die dein Kurzbefehl schon sammelt. Ein Gerät reicht, die anderen bekommen eine verschlüsselte Kopie.</p><input class="eingabe" type="password" name="pw" placeholder="Gesundheits-Passwort" autocomplete="off" aria-label="Gesundheits-Passwort">${FEHLER}<button class="knopf blau">Verbinden</button></form>`}` : ''}
         <h3>Training</h3><div class="gruppe">
-          <div class="gzl"><span class="links">Krafteinheiten pro Woche</span>${zaehler('proWoche', p.proWoche ?? S.plan().einheiten.length, 1, 6)}</div>
-          <div class="gzl"><span class="links">Wochenziel für die Serie<small>Hockey zählt mit</small></span>${zaehler('streakZiel', S.wochenZiel(), 1, 7)}</div>
+          <div class="gzl"><span class="links">Krafteinheiten pro Woche</span>${zaehler('proWoche', p.proWoche ?? S.plan().einheiten.filter(e => !istAusdauer(e)).length, 1, 6)}</div>
+          <div class="gzl"><span class="links">Läufe pro Woche<small>${p.ausdauer == null ? 'Automatisch: 1 bis 2, je nach Hockey' : 'Fest eingestellt'}</small></span>${zaehler('ausdauer', p.ausdauer ?? -1, -1, 3, p.ausdauer ?? 'Auto')}</div>
+          <button class="gzl" data-akt="position"><span class="links">Position im Hockey</span><small>${POSITIONEN[p.position]?.name ?? 'nicht gesetzt'}</small>${PFEIL}</button>
+          <div class="gzl"><span class="links">Wochenziel für die Serie<small>Hockey und Läufe zählen mit</small></span>${zaehler('streakZiel', S.wochenZiel(), 1, 7)}</div>
           <label class="gzl"><span class="links">Ton am Ende der Pause</span><input class="schalter" type="checkbox" role="switch" name="ton" ${geraet.hole('ton') === false ? '' : 'checked'}></label>
           <label class="gzl"><span class="links">Übungen im Training bewegen<small>Aus spart Akku</small></span><input class="schalter" type="checkbox" role="switch" name="drei" ${geraet.hole('kein3d') ? '' : 'checked'}></label></div>
         <h3>Claude-App</h3><div class="gruppe"><label class="zfeld"><span>Link zu deinem Projekt „Fitness Coach“</span><input name="projekt" type="url" inputmode="url" placeholder="https://claude.ai/project/…" value="${geraet.hole('projekt', '')}" autocomplete="off"></label></div>
@@ -77,7 +81,7 @@ aktionen.einstellungen = () => {
     if (h('[data-raus]')) { geraet.setze('token', null); offen.neu(); gleicheAlles(); }
     if (h('[data-gymweg]')) { geraet.setze('tresor', null); offen.neu(); }
     if (h('[data-gesweg]')) { geraet.setze('tresorGesundheit', null); ersetze('athlytic', kopie(LEER.athlytic)); geraet.setze('dashSha', { ...geraet.hole('dashSha', {}), gesundheit: null }); offen.neu(); }
-    const z = h('[data-z]'); if (z) { S.setzePlan({ regeln: { ...S.plan().regeln, [z.dataset.z]: Number(z.dataset.w) } }, false); offen.neu(); }
+    const z = h('[data-z]'); if (z) { S.setzePlan({ regeln: { ...S.plan().regeln, [z.dataset.z]: z.dataset.z === 'ausdauer' && z.dataset.w < 0 ? null : Number(z.dataset.w) } }, false); offen.neu(); }
   });
   el.addEventListener('change', e => {
     if (e.target.name === 'ton') geraet.setze('ton', e.target.checked ? null : false);
@@ -85,4 +89,4 @@ aktionen.einstellungen = () => {
     if (e.target.name === 'projekt') { const v = e.target.value.trim(); if (v && !/^https:\/\/claude\.ai\//.test(v)) return meldung('Der Link muss mit https://claude.ai/ anfangen'); geraet.setze('projekt', v || null); meldung('Gemerkt'); }
   });
 };
-const zaehler = (n, w, min, max) => html`<span class="zaehler"><button type="button" data-z="${n}" data-w="${Math.max(min, w - 1)}" aria-label="weniger" ${w <= min ? 'disabled' : ''}>−</button><b class="ziffern">${w}</b><button type="button" data-z="${n}" data-w="${Math.min(max, w + 1)}" aria-label="mehr" ${w >= max ? 'disabled' : ''}>+</button></span>`;
+const zaehler = (n, w, min, max, text = w) => html`<span class="zaehler"><button type="button" data-z="${n}" data-w="${Math.max(min, w - 1)}" aria-label="weniger" ${w <= min ? 'disabled' : ''}>−</button><b class="ziffern">${text}</b><button type="button" data-z="${n}" data-w="${Math.min(max, w + 1)}" aria-label="mehr" ${w >= max ? 'disabled' : ''}>+</button></span>`;

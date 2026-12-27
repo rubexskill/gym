@@ -5,11 +5,12 @@ import { plusTage, tageBis } from './zeit.js';
 
 /**
  * proWoche: übliche Verbesserung in Prozent je Woche am Anfang, solange es noch keine eigenen Messungen gibt.
+ * Ausdauer: 4×4-Intervalle brachten rund 7 % in acht Wochen (Helgerud 2007), auf die Laufstrecke vorsichtiger gerechnet.
  * Sprung: Sprungtraining bringt im Schnitt 8,7 % beim Sprung mit Ausholen (Metaanalyse, Markovic 2007), meist über etwa 8–12 Wochen.
  */
 export const ZIELARTEN = {
   sprung: {
-    name: 'Sprungkraft', titel: 'Sprungkraft', einheit: 'cm', test: 'Vertikalsprung', bild: 'box_jumps', wochen: 12, proWoche: .8,
+    name: 'Sprungkraft', titel: 'Sprungkraft', jetztText: 'Sprunghöhe jetzt (cm)', einheit: 'cm', test: 'Vertikalsprung', bild: 'box_jumps', wochen: 12, proWoche: .8,
     testText: 'Mit Kreide an der Wand: Reichhöhe im Stand messen, dann aus dem Stand hochspringen und den Abstand nehmen. Drei Versuche, der beste zählt.',
     phasen: [
       { name: 'Grundlage', wochen: 4, text: 'Saubere Landungen und Grundkraft. 2× pro Woche, wenige Sprünge.', uebungen: ['kniebeugen', 'sprung_kniebeugen', 'wadenheben'] },
@@ -18,6 +19,16 @@ export const ZIELARTEN = {
       { name: 'Ernten', wochen: 1, text: 'Leichte Woche, dann der Test. Frisch springst du am höchsten.', uebungen: ['glute_bridge', 'box_jumps'] },
     ],
     quellen: [{ titel: 'Markovic 2007: Does plyometric training improve vertical jump height?', link: 'https://pubmed.ncbi.nlm.nih.gov/17347316/' }],
+  },
+  ausdauer: {
+    name: 'Ausdauer', titel: 'Mehr Ausdauer', einheit: 'm', test: 'Strecke in 12 Minuten', bild: 'laufen', wochen: 8, proWoche: .7, jetztText: 'Strecke jetzt (m)',
+    testText: 'Lauf auf der Bahn 12 Minuten so weit du kannst und zähl die Runden (400 m). Vorher gut warm laufen, am besten ausgeruht und nicht vor einem Spiel.',
+    phasen: [
+      { name: 'Grundlage', wochen: 2, text: 'Locker laufen, so dass du noch reden kannst. Dazu einmal kurze Intervalle zum Gewöhnen.', uebungen: ['laufen', 'intervalle_15_15'] },
+      { name: 'Harte Intervalle', wochen: 4, text: 'Einmal pro Woche 4×4 Minuten, dazu ein lockerer Lauf. In Wochen mit viel Hockey reicht das Harte.', uebungen: ['intervalle_4x4', 'laufen'] },
+      { name: 'Wie im Spiel', wochen: 2, text: 'Kurze Sprints mit kurzer Pause. In der letzten Woche weniger, dann der Test.', uebungen: ['sprints', 'intervalle_15_15'] },
+    ],
+    quellen: [{ titel: 'Helgerud 2007: Intervalle und maximale Sauerstoffaufnahme', link: 'https://pubmed.ncbi.nlm.nih.gov/17414804/' }, { titel: 'Engel 2018: Intensive Intervalle bei jungen Sportlern', link: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6072873/' }, { titel: 'Kunz 2019: Intervalle oder kleine Spielformen', link: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6384288/' }],
   },
   kraft: { name: 'Mehr Gewicht', titel: '', einheit: 'kg', bild: 'bankdruecken', wochen: 12, proWoche: 1, testText: 'Zählt automatisch: Die App schätzt aus deinen Sätzen, was du einmal schaffen würdest. Kein Maximalversuch nötig.' },
   wdh: { name: 'Mehr Wiederholungen', titel: '', einheit: 'Wdh', bild: 'klimmzuege', wochen: 8, proWoche: 3, testText: 'Zählt automatisch: dein bester Satz.' },

@@ -1,6 +1,6 @@
 // Wiederkehrende Bausteine der Oberfläche: Übungsbilder, Ringe, Linien, Tages-Symbole.
 import { html, roh, ICON, klemme } from './hilfe.js';
-import { uebung, hatBild, bild } from './uebungen.js';
+import { uebung, hatBild, bild, istAusdauer } from './uebungen.js';
 import { plusTage } from './zeit.js';
 
 /** Übungsbild. Ohne Bild (eigene Übung) steht dort eine Hantel. ende: 0 = Start, 1 = Ende, sonst das schönere. */
@@ -25,9 +25,10 @@ export function linie(werte, { b = 88, h = 28, farbe = 'var(--gruen)' } = {}) {
 
 /** Symbol und Farbe für einen Tag im Wochenplan. */
 export function tagArt(x, getan) {
-  if (getan?.kraft.length) return { k: 'getan', i: ICON.haken, t: getan.kraft[0].name };
+  if (getan?.kraft.length) return { k: 'getan', i: ICON.haken, t: istAusdauer(getan.kraft[0]) ? 'Laufen' : getan.kraft[0].name, lang: getan.kraft[0].name };
   const s = x.sport.find(y => y.spiel) ?? x.sport[0];
   if (s) return { k: (s.spiel ? 'spiel' : 'sport') + (x.vorbei ? ' war' : ''), i: s.spiel ? ICON.spiel : s.art === 'Hockey' ? ICON.hockey : ICON.spiel, t: s.spiel ? 'Spiel' : s.art };
+  if (x.einheit && istAusdauer(x.einheit)) return { k: 'kraft lauf', i: ICON.lauf, t: 'Laufen', lang: x.einheit.name };
   if (x.einheit) return { k: 'kraft', i: ICON.hantel, t: x.einheit.name };
   if (getan?.sport.length) return { k: 'getan', i: ICON.haken, t: getan.sport[0].art };
   return { k: 'frei', i: '', t: x.vorbei ? '' : 'Pause' };

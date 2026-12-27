@@ -4,7 +4,7 @@ const CACHE = `gym-v${VERSION}`, BILDER = 'gym-bilder-v1';
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'bilder/koerper.webp', 'daten/uebungen.json', 'daten/modell.bin', 'daten/bewegungen.json',
-  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'intervall', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'profil', 'quellen', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
 ];
 const kopie = (c, l) => c.addAll(l.map(d => new Request(d, { cache: 'reload' })));
 
@@ -13,7 +13,7 @@ self.addEventListener('install', e => {
     await kopie(await caches.open(CACHE), DATEIEN);
     // Übungsbilder: eigener Cache, damit eine neue Version sie nicht noch einmal lädt. Fehlt eins, startet die App trotzdem.
     const c = await caches.open(BILDER), { uebungen } = await (await caches.match('daten/uebungen.json')).json();
-    const fehlt = []; for (const u of uebungen) for (const i of [0, 1]) { const p = `bilder/uebungen/${u.id}-${i}.webp`; if (!await c.match(p)) fehlt.push(p); }
+    const fehlt = []; for (const u of uebungen) if (!u.wie) for (const i of [0, 1]) { const p = `bilder/uebungen/${u.id}-${i}.webp`; if (!await c.match(p)) fehlt.push(p); }
     for (let i = 0; i < fehlt.length; i += 12) await Promise.allSettled(fehlt.slice(i, i + 12).map(p => c.add(p)));
     await self.skipWaiting();
   })());

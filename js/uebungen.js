@@ -18,7 +18,14 @@ export const uebung = id => nach.get(id) ?? eigene.find(e => e.id === id) ?? { .
 export const kurzName = id => { const u = uebung(id); return u.kurz ?? u.name; };
 export const gibtEs = id => nach.has(id) || eigene.some(e => e.id === id);
 export const hatBild = id => nach.has(id);
-export const bild = (id, ende) => `bilder/uebungen/${id}-${ende}.webp`;
+/** Bild und Bewegung: Laufformen teilen sich die des Dauerlaufs (wie). */
+export const bewegungVon = id => nach.get(id)?.wie ?? id;
+export const bild = (id, ende) => `bilder/uebungen/${bewegungVon(id)}-${ende}.webp`;
+
+export const istLauf = u => u.gruppe === 'Ausdauer';
+/** Reine Ausdauer-Einheit? Hart: mit Intervallen oder Sprints. */
+export const istAusdauer = e => { const l = (e?.uebungen ?? []).map(x => uebung(x.uebung)).filter(u => u.gruppe !== 'Aufwärmen'); return l.length > 0 && l.every(istLauf); };
+export const istHart = e => (e?.uebungen ?? []).some(x => uebung(x.uebung).hart);
 
 export const MUSKELN = {
   brust: 'Brust', schulterVorn: 'Vordere Schulter', schulterSeite: 'Seitliche Schulter', schulterHinten: 'Hintere Schulter', bizeps: 'Bizeps', trizeps: 'Trizeps', unterarme: 'Unterarme',

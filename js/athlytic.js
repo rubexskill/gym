@@ -2,6 +2,7 @@
 // Die Zahlen bleiben auf dem Gerät und liegen in der Zentrale nur verschlüsselt.
 import { tag, plusTage, tageBis, istTag } from './zeit.js';
 import { klemme } from './hilfe.js';
+import { istHart, istAusdauer } from './uebungen.js';
 
 const n = x => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const schnitt = l => (l.length ? l.reduce((a, b) => a + b) / l.length : null);
@@ -57,8 +58,10 @@ export function tipp(l, { einheit = null, sportHeute = [], sportMorgen = [], ent
   }
   const stufe = l.erholung >= 67 ? 'gut' : l.erholung >= 34 ? 'mittel' : 'niedrig';
   if (!einheit) return { stufe, titel: sportHeute.length ? `Heute ${sportHeute[0].art}` : 'Ruhetag', text: sportHeute.length ? (stufe === 'niedrig' ? 'Du bist noch nicht erholt. Lauf dich gründlich warm und übertreib es nicht.' : 'Das zählt als Training. Kraft macht heute Pause.') : stufe === 'niedrig' ? 'Dein Körper braucht die Pause heute wirklich.' : 'Pause gehört zum Plan. Lockere Bewegung ist gut.' };
+  const hart = istAusdauer(einheit) && istHart(einheit);
+  if (hart && (stufe === 'niedrig' || viel)) return { stufe: stufe === 'niedrig' ? stufe : 'mittel', titel: 'Lieber locker laufen', text: `${stufe === 'niedrig' ? 'Du bist wenig erholt' : 'Diese Woche ist deutlich mehr als sonst'}. Lauf heute locker statt Intervalle, die holst du nach.`, locker: true };
   if (stufe === 'niedrig') return { stufe, titel: 'Heute locker', text: wenigSchlaf ? 'Kurze Nacht und wenig erholt: kürzere Einheit, ein Satz weniger, nichts bis zum Limit.' : 'Wenig erholt: kürzere Einheit, ein Satz weniger, nichts bis zum Limit.', kuerzer: true };
   if (viel) return { stufe: 'mittel', titel: 'Last im Blick', text: 'Diese Woche ist deutlich mehr als sonst. Bleib bei den Gewichten vom letzten Mal.' };
-  if (stufe === 'mittel') return { stufe, titel: 'Ganz normal', text: wenigSchlaf ? 'Kurze Nacht: Plane die Pausen etwas länger ein.' : 'Trainier nach Plan und lass 1–2 Wiederholungen übrig.' };
-  return { stufe, titel: 'Gut erholt', text: (l.gestern ?? 0) >= 7 ? 'Trotz viel Last gestern bist du bereit. Steigern ist drin.' : morgenSpiel ? 'Bereit, aber morgen ist Spiel: sauber statt schwer.' : 'Guter Tag, um Gewicht oder Wiederholungen zu steigern.' };
+  if (stufe === 'mittel') return { stufe, titel: 'Ganz normal', text: wenigSchlaf ? 'Kurze Nacht: Plane die Pausen etwas länger ein.' : istAusdauer(einheit) ? 'Lauf nach Plan und fang die erste Runde ruhig an.' : 'Trainier nach Plan und lass 1–2 Wiederholungen übrig.' };
+  return { stufe, titel: 'Gut erholt', text: (l.gestern ?? 0) >= 7 ? 'Trotz viel Last gestern bist du bereit. Steigern ist drin.' : morgenSpiel ? 'Bereit, aber morgen ist Spiel: sauber statt schwer.' : istAusdauer(einheit) ? 'Guter Tag zum Laufen. Halte das Tempo in allen Runden.' : 'Guter Tag, um Gewicht oder Wiederholungen zu steigern.' };
 }

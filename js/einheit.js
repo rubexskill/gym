@@ -5,12 +5,13 @@ import { aktionen, gehalten } from './akt.js';
 import { blatt, menue, meldung, formular } from './blatt.js';
 import { geraet, speichere, hole } from './speicher.js';
 import { figur, ring } from './bausteine.js';
-import { uebung, hatBild } from './uebungen.js';
-import { kg, satzText, zielText, aufwaermen, aufwaermSaetze, anpassen, scheiben, rekorde, volumen, kuerze, satzZahl, rundeGewicht } from './logik.js';
+import { uebung, hatBild, bewegungVon, istLauf, istAusdauer } from './uebungen.js';
+import { kg, satzText, zielText, aufwaermen, aufwaermSaetze, anpassen, scheiben, rekorde, volumen, kuerze, satzZahl, rundeGewicht, laufMinuten, dauerS } from './logik.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
 import { zeigeUebung, waehleUebung, farben, hockeyFarben } from './uebungsblatt.js';
 import { fuersHockey } from './hockey.js';
 import { tag } from './zeit.js';
+import { abschnitte, stelle, beginn, laenge, ART } from './intervall.js';
 import * as S from './stand.js';
 
 const el = $('#einheit');
@@ -75,6 +76,7 @@ function gefuehl(g) {
   const [i, n] = t.pause?.von ?? [], x = t.uebungen[i], s = x?.saetze[n];
   if (!s) return;
   s.g = s.g === g ? undefined : g;
+  if (istLauf(uebung(x.uebung))) for (const y of x.saetze) if (y.fertig) y.g = s.g;     // beim Laufen zählt das Ganze
   const a = s.g && anpassen(uebung(x.uebung), s, x.wdh);
   t.hinweis = '';
   if (a) { x.saetze.forEach((y, k) => { if (k > n && !y.fertig && y.art !== 'w') y.kg = a.kg; }); if (offenIn(x) >= 0) t.hinweis = a.text; }
@@ -92,7 +94,7 @@ function schritt(feld, r) {
   const x = da(), s = x?.saetze[offenIn(x)], u = uebung(x.uebung);
   if (!s) return;
   if (feld === 'kg') { const k = s.kg ?? 0, w = u.art === 'gewicht' ? rundeGewicht(k + r * (u.schritt || 2.5), u) : Math.max(0, k + r * 1.25); return aendere('kg', u.art !== 'gewicht' && !w ? null : Math.min(500, w)); }
-  aendere('wdh', klemme(s.wdh + r * (u.art === 'zeit' ? (s.wdh >= 120 ? 30 : 5) : 1), 1, 7200));
+  aendere('wdh', klemme(s.wdh + r * (istLauf(u) ? 60 : u.art === 'zeit' ? (s.wdh >= 120 ? 30 : 5) : 1), 1, 7200));
 }
 
 // ── Ton und Bildschirm ────────────────────────────────────
@@ -103,7 +105,7 @@ function ton(art) {
     klang ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
     klang.resume?.();
     if (art === 'an') return;      // nur freischalten: iOS erlaubt Töne erst nach einem Tippen
-    for (const [f, a] of [[880, 0], [1175, .16], [1568, .32]]) { const o = klang.createOscillator(), g = klang.createGain(), z = klang.currentTime + a; o.frequency.value = f; g.gain.setValueAtTime(0, z); g.gain.linearRampToValueAtTime(.22, z + .015); g.gain.exponentialRampToValueAtTime(.001, z + .3); o.connect(g).connect(klang.destination); o.start(z); o.stop(z + .32); }
+    for (const [f, a] of { los: [[880, 0], [1175, .16], [1568, .32]], ruhe: [[988, 0], [659, .2]], tick: [[740, 0]] }[art]) { const o = klang.createOscillator(), g = klang.createGain(), z = klang.currentTime + a; o.frequency.value = f; g.gain.setValueAtTime(0, z); g.gain.linearRampToValueAtTime(.22, z + .015); g.gain.exponentialRampToValueAtTime(.001, z + .3); o.connect(g).connect(klang.destination); o.start(z); o.stop(z + .32); }
   } catch { /* kein Ton */ }
 }
 async function wachBleiben() { try { if (t && !wach && !document.hidden) { wach = await navigator.wakeLock?.request('screen'); wach?.addEventListener('release', () => { wach = null; }); } } catch { /* geht nicht überall */ } }
@@ -114,6 +116,7 @@ const uhrText = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 let takt = 0;
 function tick() {
   if (!t) return;
+  if (t.uhr) uhrTick();
   const seit = Math.max(0, Math.floor((Date.now() - Date.parse(t.beginn)) / 1000));
   for (const e of $$('.eh-zeit')) { const s = seit >= 3600 ? `${Math.floor(seit / 3600)}:${uhrText(seit % 3600).padStart(5, '0')}` : uhrText(seit); if (e.textContent !== s) e.textContent = s; }
   const p = t.pause;
@@ -179,24 +182,66 @@ function zeichne() {
     ${x.notiz ? html`<p class="hinweis">Notiz: ${x.notiz}</p>` : ''}`);
   const stelle = t.ort + '/' + n;
   if (stelle !== zeichne.stelle) { zeichne.stelle = stelle; requestAnimationFrame(() => { const f = $('.eh-inhalt', el), d = $('.satz.dran', el); if (d && n > 0) f.scrollTo({ top: Math.max(0, d.offsetTop - f.offsetTop - (f.clientHeight - d.offsetHeight) / 2), behavior: 'smooth' }); }); }
-  if (t.pause) zeichnePause(alles); else if (alles || !s) zeige($('.eh-fuss', el), html`<div class="eh-ende"><button class="knopf zweit" data-akt="ehSatzDazu">Noch ein Satz</button>${alles ? html`<button class="knopf gruen" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf gruen" data-akt="ehNaechste">Nächste Übung</button>`}</div>`);
+  if (t.uhr) zeichneUhr(); else if (t.pause) zeichnePause(alles); else if (alles || !s) zeige($('.eh-fuss', el), html`<div class="eh-ende"><button class="knopf zweit" data-akt="ehSatzDazu">Noch ein Satz</button>${alles ? html`<button class="knopf gruen" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf gruen" data-akt="ehNaechste">Nächste Übung</button>`}</div>`);
   else zeichneSatz(x, u, s, n);
   tick();
 }
+// ── Intervall-Uhr: läuft durch alle Runden, piept beim Wechsel und hakt selbst ab ──
+/** t.uhr = { id: Übung in der Einheit, start: Zeitpunkt, halt: Sekunden oder null, ab: erste Runde, i: zuletzt gemeldeter Abschnitt } */
+function uhrStand() {
+  const i = t.uebungen.findIndex(y => y.id === t.uhr?.id), x = t.uebungen[i];
+  if (!x) return null;
+  const u = uebung(x.uebung), l = abschnitte(u, x.saetze.map(s => s.wdh), x.pause, { ab: t.uhr.ab }), sek = t.uhr.halt ?? (Date.now() - t.uhr.start) / 1000;
+  return { ort: i, x, u, l, sek, ...stelle(l, sek) };
+}
+function uhrStart() { const x = da(); t.pause = null; t.uhr = { id: x.id, start: Date.now(), halt: null, ab: Math.max(0, offenIn(x)), i: 0 }; ton('an'); clearTimeout(ruhe); sicht?.laufe(false); wachBleiben(); sichere(); zeichne(); }
+function uhrSpring(sek) { const h = t.uhr; if (h.halt != null) h.halt = sek; else h.start = Date.now() - sek * 1000; uhrTick(); if (t?.uhr) zeichne(); }
+function uhrAus() {
+  const st = uhrStand(); t.uhr = null;
+  if (st) { const letzte = st.x.saetze.findLastIndex(s => s.fertig); t.ort = st.ort; if (letzte >= 0) t.pause = { bis: 0, dauer: 0, von: [st.ort, letzte], fertig: true }; }
+  sichere(); zeichne();
+}
+let letzterTick = -1;
+function uhrTick() {
+  const st = uhrStand();
+  if (!st) { t.uhr = null; sichere(); return zeichne(); }
+  let neu = false;
+  for (const r of st.runden) if (!st.x.saetze[r].fertig) { st.x.saetze[r].fertig = true; neu = true; }
+  if (st.vorbei) { ton('los'); vibriere([60, 60, 60]); return uhrAus(); }
+  if (st.i !== t.uhr.i) { if (st.i > t.uhr.i) ton(st.x && st.l[st.i].art === 'schnell' ? 'los' : st.l[st.i].art === 'bereit' ? 'tick' : 'ruhe'); t.uhr.i = st.i; neu = true; }
+  const rest = Math.ceil(st.rest);
+  if (rest !== letzterTick && t.uhr.halt == null) { letzterTick = rest; if (rest <= 3 && st.l[st.i].s > 8) ton('tick'); }
+  if (neu) { sichere(); zeichne(); return; }
+  for (const e of $$('.uhrzahl', el)) if (e.textContent !== uhrText(rest)) e.textContent = uhrText(rest);
+  const k = $('.uhrring circle:last-of-type', el); if (k) { const um = 2 * Math.PI * 52; k.style.strokeDasharray = `${um * klemme(st.rest / st.l[st.i].s, 0, 1)} ${um}`; }
+}
+function zeichneUhr() {
+  const st = uhrStand(); if (!st || st.vorbei) return;
+  const a = st.l[st.i], n = st.l[st.i + 1], runden = st.x.saetze.length, um = 2 * Math.PI * 52, halt = t.uhr.halt != null, ganz = laenge(st.l) - st.sek;
+  zeige($('.eh-fuss', el), html`<div class="laufuhr ${a.art} ${halt ? 'halt' : ''}"><span class="ring uhrring"><svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="52" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/><circle cx="58" cy="58" r="52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" transform="rotate(-90 58 58)" style="stroke-dasharray:${um * klemme(st.rest / a.s, 0, 1)} ${um}"/></svg><span class="ringtext"><b class="uhrzahl ziffern">${uhrText(Math.ceil(st.rest))}</b></span></span>
+      <span class="uhrtext" aria-live="polite"><b>${halt ? 'Angehalten' : ART[a.art]}</b><span>${a.art === 'bereit' ? 'Lauf dich ein paar Schritte ein' : runden > 1 ? `${st.u.takt ? 'Block' : 'Runde'} ${a.runde + 1} von ${runden}${a.nr ? ` · ${a.nr}/${a.von}` : ''}` : 'So, dass du noch reden kannst'}</span><small>${n ? `Danach ${ART[n.art].toLowerCase()}, ${dauerS(n.s)}` : 'Danach bist du fertig'}<br>Noch etwa ${Math.max(1, Math.round(ganz / 60))} Min</small></span></div>
+    <div class="uhrknoepfe ${['pause', 'bereit'].includes(a.art) ? 'drei' : ''}"><button class="knopf zweit" data-akt="ehUhrEnde">Beenden</button><button class="knopf ${halt ? 'gruen' : 'zweit'}" data-akt="ehUhrHalt">${halt ? ICON.spielen : ICON.halt}${halt ? 'Weiter' : 'Anhalten'}</button>${['pause', 'bereit'].includes(a.art) ? html`<button class="knopf zweit" data-akt="ehUhrVor">Direkt los</button>` : ''}</div>`);
+}
+function zeichneLauf(x, u, s) {
+  zeige($('.eh-fuss', el), html`${u.hart ? '' : html`<div class="regler2 eins">${regler('wdh', 'Zeit', uhrText(s.wdh), 'Minuten')}</div>`}
+    <button class="knopf gruen riesig" data-akt="ehUhr">${ICON.uhr}${u.hart ? 'Intervall-Uhr starten' : 'Uhr starten'}</button><button class="textknopf mitte" data-akt="ehGelaufen">Schon gelaufen, nur eintragen</button>
+    <p class="hinweis mitte">${u.hart ? 'Piept bei jedem Wechsel. ' : ''}Lass den Bildschirm dabei an, sonst bleibt der Ton stumm.</p>`);
+}
+const regler = (feld, name, wert, einheit) => html`<div class="regler"><button data-akt="ehMinus" data-halten="ehMinus" data-feld="${feld}" aria-label="${name} weniger">${ICON.minus}</button><button class="rwert" data-akt="ehTippen" data-feld="${feld}"><b class="ziffern">${wert}</b><small>${einheit}</small></button><button data-akt="ehPlus" data-halten="ehPlus" data-feld="${feld}" aria-label="${name} mehr">${ICON.plus}</button></div>`;
 function zeichneSatz(x, u, s, n) {
+  if (istLauf(u)) return zeichneLauf(x, u, s);
   const mitKg = u.art === 'gewicht' || s.kg != null, sch = u.stange && mitKg ? scheiben(s.kg, u.stange) : null, nr = x.saetze.slice(0, n + 1).filter(y => y.art !== 'w').length;
-  const regler = (feld, name, wert, einheit) => html`<div class="regler"><button data-akt="ehMinus" data-halten="ehMinus" data-feld="${feld}" aria-label="${name} weniger">${ICON.minus}</button><button class="rwert" data-akt="ehTippen" data-feld="${feld}"><b class="ziffern">${wert}</b><small>${einheit}</small></button><button data-akt="ehPlus" data-halten="ehPlus" data-feld="${feld}" aria-label="${name} mehr">${ICON.plus}</button></div>`;
   zeige($('.eh-fuss', el), html`<div class="regler2 ${mitKg ? '' : 'eins'}">${mitKg ? regler('kg', 'Gewicht', kg(s.kg ?? 0), 'kg') : ''}${regler('wdh', u.art === 'zeit' ? 'Zeit' : 'Wiederholungen', u.art === 'zeit' ? (s.wdh >= 120 ? uhrText(s.wdh) : s.wdh) : s.wdh, u.art === 'zeit' ? (s.wdh >= 120 ? 'Minuten' : 'Sekunden') : 'Wdh')}</div>
     ${sch ? html`<button class="scheibenzeile" data-akt="ehScheiben">${sch.unter ? 'Leichter als die Stange' : sch.je.length ? html`<span class="mini">${sch.je.map(k => html`<i style="--s:${k}"></i>`)}</span>je Seite ${sch.je.map(kg).join(' + ')} kg${sch.rest ? ` (+${kg(sch.rest)})` : ''}` : `nur die Stange (${u.stange} kg)`}${PFEIL}</button>` : ''}
-    ${u.art === 'zeit' && u.gruppe !== 'Ausdauer' ? html`<button class="knopf gruen riesig" data-akt="ehStoppuhr">${ICON.uhr}Uhr starten</button><button class="textknopf mitte" data-akt="ehSatzFertig">Schon geschafft</button>` : html`<button class="knopf gruen riesig" data-akt="ehSatzFertig">${ICON.haken}${s.art === 'w' ? 'Aufwärmsatz' : `Satz ${nr}`} fertig</button>`}`);
+    ${u.art === 'zeit' ? html`<button class="knopf gruen riesig" data-akt="ehStoppuhr">${ICON.uhr}Uhr starten</button><button class="textknopf mitte" data-akt="ehSatzFertig">Schon geschafft</button>` : html`<button class="knopf gruen riesig" data-akt="ehSatzFertig">${ICON.haken}${s.art === 'w' ? 'Aufwärmsatz' : `Satz ${nr}`} fertig</button>`}`);
 }
 function zeichnePause(alles) {
   const p = t.pause, [i, n] = p.von, x = t.uebungen[i], s = x?.saetze[n], y = da(), k = offenIn(y), u = uebung(y.uebung), rest = Math.max(0, Math.ceil((p.bis - Date.now()) / 1000));
-  zeige($('.eh-fuss', el), html`${s && s.art !== 'w' ? html`<div class="wie"><p>Wie war Satz ${x.saetze.slice(0, n + 1).filter(z => z.art !== 'w').length}?</p><div>${[['l', 'leicht'], ['p', 'passt'], ['h', 'hart']].map(([g, w]) => html`<button class="${g}" data-akt="ehGefuehl" data-g="${g}" aria-pressed="${s.g === g ? 'true' : 'false'}">${w}</button>`)}</div></div>` : ''}
+  zeige($('.eh-fuss', el), html`${s && s.art !== 'w' ? html`<div class="wie"><p>${istLauf(uebung(x.uebung)) ? 'Wie war der Lauf?' : `Wie war Satz ${x.saetze.slice(0, n + 1).filter(z => z.art !== 'w').length}?`}</p><div>${[['l', 'leicht'], ['p', 'passt'], ['h', 'hart']].map(([g, w]) => html`<button class="${g}" data-akt="ehGefuehl" data-g="${g}" aria-pressed="${s.g === g ? 'true' : 'false'}">${w}</button>`)}</div></div>` : ''}
     ${p.fertig ? '' : html`<div class="pausenzeile"><span class="ring pausenring"><svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="52" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/><circle cx="58" cy="58" r="52" fill="none" stroke="var(--gruen)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 58 58)"/></svg><span class="ringtext"><b class="pausenzahl ziffern">${uhrText(rest)}</b><small>Pause</small></span></span>
       <span class="danach"><small>Danach</small><b>${y === x ? '' : u.name + ' '}${k >= 0 ? satzText(u, y.saetze[k]) : ''}</b>${t.hinweis ? html`<em>${t.hinweis}</em>` : ''}</span>
       <button class="pill glas" data-akt="ehPlus30">+30 s</button></div>`}
-    ${alles ? html`<button class="knopf gruen riesig" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf ${p.fertig ? 'gruen' : 'zweit'} riesig" data-akt="ehPauseWeg">${p.fertig ? (y === x ? `Weiter mit Satz ${y.saetze.slice(0, k + 1).filter(z => z.art !== 'w').length}` : 'Weiter: ' + u.name) : 'Pause überspringen'}</button>`}`);
+    ${alles ? html`<button class="knopf gruen riesig" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf ${p.fertig ? 'gruen' : 'zweit'} riesig" data-akt="ehPauseWeg">${p.fertig ? (k < 0 ? 'Weiter' : y === x ? `Weiter mit ${istLauf(u) ? 'Runde' : 'Satz'} ${y.saetze.slice(0, k + 1).filter(z => z.art !== 'w').length}` : 'Weiter: ' + u.name) : 'Pause überspringen'}</button>`}`);
 }
 function zeichneAuf() {
   const alle = t.auf.every(a => a.fertig);
@@ -209,7 +254,7 @@ function zeichneAuf() {
 // ── Figur: erst das Bild, dann das 3D-Modell an derselben Stelle ──
 let sicht = null, sichtFuer = null, sichtLaedt = false, ruhe = 0, feld = false, feldFuer = null;
 /** Was das Modell gerade zeigt: die Übung oder die passende Bewegung auf dem Feld. */
-const zeigt = id => { const h = feld && fuersHockey(id); return h ? { id: h.bewegung, muskeln: hockeyFarben(h) } : { id, muskeln: farben(uebung(id)) }; };
+const zeigt = id => { const h = feld && fuersHockey(id); return h ? { id: h.bewegung, muskeln: hockeyFarben(h) } : { id: bewegungVon(id), muskeln: farben(uebung(id)) }; };
 async function figurWechsel() {
   const x = !t || t.ort < 0 ? null : da(), id = x?.uebung ?? null, was = id && (feld ? 'feld/' : '') + id, buehne = $('.eh-buehne', el);
   if (!buehne || was === sichtFuer) return;
@@ -237,7 +282,7 @@ Object.assign(aktionen, {
   ehGefuehl: b => gefuehl(b.dataset.g),
   ehPlus: b => schritt(b.dataset.feld, 1), ehMinus: b => schritt(b.dataset.feld, -1),
   ehPlus30: () => { t.pause.bis += 30e3; t.pause.dauer += 30; sichere(); tick(); },
-  ehPauseWeg: () => { t.pause = null; t.hinweis = ''; sichere(); zeichne(); figurWechsel(); },
+  ehPauseWeg: () => { t.pause = null; t.hinweis = ''; if (offenIn(da()) < 0) t.ort = weiter(t.ort, {}).ort; sichere(); zeichne(); figurWechsel(); },
   ehOrt: b => { t.ort = Number(b.dataset.i); if (t.pause?.fertig) t.pause = null; sichere(); zeichne(); figurWechsel(); $('.eh-inhalt', el).scrollTop = 0; },
   ehNaechste: () => { t.ort = weiter(t.ort, {}).ort; sichere(); zeichne(); figurWechsel(); },
   ehAuf: b => { const a = t.auf[b.dataset.i]; a.fertig = !a.fertig; vibriere(8); sichere(); zeichne(); },
@@ -253,6 +298,17 @@ Object.assign(aktionen, {
   ehFertig: () => fertig(),
   ehUebersicht: uebersicht,
   ehStoppuhr: stoppuhr,
+  ehUhr: uhrStart,
+  ehUhrHalt: () => { const h = t.uhr, st = uhrStand(); if (!st) return; if (h.halt != null) { h.start = Date.now() - h.halt * 1000; h.halt = null; ton('an'); wachBleiben(); } else h.halt = st.sek; sichere(); zeichne(); },
+  ehUhrVor: () => { const st = uhrStand(); if (st) uhrSpring(beginn(st.l, st.i + 1)); },
+  ehUhrEnde: () => {
+    const st = uhrStand(); if (!st) return;
+    // Angefangene Runde: ab einer Minute zählt, was gelaufen ist
+    const a = st.l[st.i], weg = st.sek - beginn(st.l, st.l.findIndex(y => y.runde === a?.runde && y.art !== 'bereit' && y.art !== 'pause'));
+    if (a && a.art !== 'pause' && a.art !== 'bereit' && weg >= 60 && !st.x.saetze[a.runde].fertig) Object.assign(st.x.saetze[a.runde], { wdh: Math.round(weg), fertig: true });
+    uhrAus();
+  },
+  ehGelaufen: () => { const x = da(); for (const s of x.saetze) s.fertig = true; t.pause = { bis: 0, dauer: 0, von: [t.ort, x.saetze.length - 1], fertig: true }; vibriere(10); sichere(); zeichne(); },
   ehMenue(b) {
     const r = b.getBoundingClientRect(), x = t.ort >= 0 ? da() : null;
     menue(r.right - 240, r.bottom + 8, t.name, [
@@ -293,13 +349,13 @@ function pausenlaenge(x) {
   b.el.addEventListener('click', e => { const k = e.target.closest('[data-s]'); if (k) { x.pause = Number(k.dataset.s); sichere(); b.zu(); } });
 }
 function tippen(feld) {
-  const x = da(), s = x.saetze[offenIn(x)], u = uebung(x.uebung), ist = feld === 'kg';
-  formular({ titel: ist ? 'Gewicht' : u.art === 'zeit' ? 'Sekunden' : 'Wiederholungen', felder: [{ name: 'w', text: ist ? 'kg' : u.art === 'zeit' ? 'Sekunden' : 'Wdh', zahl: true }], werte: { w: '' }, speichern: w => { const z = zahl(w.w); if (z == null || z < 0 || z > (ist ? 500 : 7200) || (!ist && z < 1)) return 'Bitte eine Zahl eingeben.'; aendere(feld, ist ? Math.round(z * 100) / 100 : Math.round(z)); } });
-  setTimeout(() => { const i = $('.blatt .zfeld input'); if (i) i.placeholder = ist ? kg(s.kg ?? 0) : String(s.wdh); i?.focus(); }, 0);
+  const x = da(), s = x.saetze[offenIn(x)], u = uebung(x.uebung), ist = feld === 'kg', min = !ist && istLauf(u);
+  formular({ titel: ist ? 'Gewicht' : min ? 'Minuten' : u.art === 'zeit' ? 'Sekunden' : 'Wiederholungen', felder: [{ name: 'w', text: ist ? 'kg' : min ? 'Minuten' : u.art === 'zeit' ? 'Sekunden' : 'Wdh', zahl: true }], werte: { w: '' }, speichern: w => { const z = zahl(w.w) == null ? null : zahl(w.w) * (min ? 60 : 1); if (z == null || z < 0 || z > (ist ? 500 : 7200) || (!ist && z < 1)) return 'Bitte eine Zahl eingeben.'; aendere(feld, ist ? Math.round(z * 100) / 100 : Math.round(z)); } });
+  setTimeout(() => { const i = $('.blatt .zfeld input'); if (i) i.placeholder = ist ? kg(s.kg ?? 0) : min ? kg(s.wdh / 60) : String(s.wdh); i?.focus(); }, 0);
 }
 function satzBlatt(i) {
   const x = da(), s = x.saetze[i], u = uebung(x.uebung), n = offenIn(x);
-  if (!s.fertig && i === n) return;
+  if (t.uhr || (!s.fertig && i === n)) return;
   formular({ titel: s.art === 'w' ? 'Aufwärmsatz' : `Satz ${x.saetze.slice(0, i + 1).filter(y => y.art !== 'w').length}`, werte: { kg: s.kg == null ? '' : kg(s.kg), wdh: s.wdh, g: s.g ?? '' },
     felder: [{ art: 'wahl', name: 'g', text: 'Wie war’s?', optionen: [['l', 'leicht'], ['p', 'passt'], ['h', 'hart']] }, { name: 'kg', text: u.art === 'gewicht' ? 'Gewicht (kg)' : 'Zusatzgewicht (kg)', zahl: true }, { name: 'wdh', text: u.art === 'zeit' ? 'Sekunden' : 'Wiederholungen', zahl: true }],
     extra: s.fertig ? [{ text: 'Doch nicht geschafft', tu: () => { delete s.fertig; delete s.g; t.pause = null; sichere(); zeichne(); } }] : [],
@@ -352,9 +408,9 @@ function fertig() {
 export function zeigeEinheit(e, rek = null) {
   const frisch = !!rek; rek ??= rekorde(S.einheiten(), e);
   const mu = {}; for (const x of e.uebungen) for (const [m, w] of Object.entries(uebung(x.uebung).muskeln)) mu[m] = Math.max(mu[m] ?? 0, w);
-  const vol = volumen(e), neu = S.einheiten().filter(x => x.id === e.id).length;
+  const lm = laufMinuten(e), lauf = Math.round(lm.hart + lm.locker), nurLauf = istAusdauer(e), vol = volumen(e), neu = S.einheiten().filter(x => x.id === e.id).length;
   let a3 = null;
-  const b = blatt({ titel: frisch ? 'Stark!' : e.name, art: 'ergebnis', beimZu: () => a3?.weg(), inhalt: () => html`<div class="endbuehne"><canvas></canvas><div class="endzahlen"><span><b class="ziffern">${e.min ?? '–'}</b><small>${e.min === 1 ? 'Minute' : 'Minuten'}</small></span><span><b class="ziffern">${satzZahl(e)}</b><small>Sätze</small></span><span><b class="ziffern">${vol >= 1000 ? kg(Math.round(vol / 100) / 10) : Math.round(vol)}</b><small>${vol >= 1000 ? 'Tonnen' : 'kg'} bewegt</small></span></div></div>
+  const b = blatt({ titel: frisch ? 'Stark!' : e.name, art: 'ergebnis', beimZu: () => a3?.weg(), inhalt: () => html`<div class="endbuehne"><canvas></canvas><div class="endzahlen"><span><b class="ziffern">${e.min ?? '–'}</b><small>${e.min === 1 ? 'Minute' : 'Minuten'}</small></span><span><b class="ziffern">${satzZahl(e)}</b><small>${nurLauf ? 'Runden' : 'Sätze'}</small></span><span><b class="ziffern">${!vol && lauf ? lauf : vol >= 1000 ? kg(Math.round(vol / 100) / 10) : Math.round(vol)}</b><small>${!vol && lauf ? 'Min gelaufen' : `${vol >= 1000 ? 'Tonnen' : 'kg'} bewegt`}</small></span></div></div>
     ${rek.length ? html`<div class="rekorde">${rek.map(r => { const u = uebung(r.uebung); return html`<div>${ICON.pokal}<span><b>${u.name}</b><small>Neuer Bestwert: ${satzText(u, r.satz)}, vorher ${satzText(u, r.vorher)}</small></span></div>`; })}</div>` : ''}
     <h3>${frisch ? 'Nächstes Mal' : 'Übungen'}</h3><div class="gruppe">${e.uebungen.map(x => { const u = uebung(x.uebung), a = x.saetze.filter(s => s.art !== 'w'); if (u.gruppe === 'Aufwärmen') return ''; const p = S.einheit(e.einheit)?.uebungen.find(y => y.uebung === x.uebung), r = S.naechstesMal(x.uebung, p?.wdh ?? u.wdh); return html`<button class="gzl bildzl" data-akt="${frisch ? 'uebungZeigen' : 'saetzeAendern'}" data-id="${x.uebung}" data-einheit="${e.id}"><span class="uebild">${figur(x.uebung)}</span><span class="links">${u.name}<small class="ziffern">${a.map(s => satzText(u, s)).join(' · ')}</small>${frisch ? html`<small class="next ${r.art}">${r.text}: ${satzText(u, r)}</small>` : ''}</span></button>`; })}</div>
     ${frisch || !neu ? '' : html`<div class="gruppe"><button class="gzl tat rot" data-weg>Training löschen</button></div>`}` });
@@ -366,6 +422,6 @@ aktionen.saetzeAendern = b => {
   const e = S.einheiten().find(x => x.id === b.dataset.einheit), u = uebung(b.dataset.id), x = e?.uebungen.find(y => y.uebung === u.id);
   if (!x) return;
   const a = x.saetze;
-  formular({ titel: u.name, felder: a.flatMap((s, i) => (u.art === 'gewicht' ? [{ name: 'k' + i, text: `Satz ${i + 1}: kg`, zahl: true }, { name: 'w' + i, text: `Satz ${i + 1}: Wdh`, zahl: true }] : [{ name: 'w' + i, text: `Satz ${i + 1}`, zahl: true }])), werte: Object.fromEntries(a.flatMap((s, i) => [['k' + i, kg(s.kg ?? 0)], ['w' + i, s.wdh]])),
-    speichern: w => { const neu = a.map((s, i) => ({ ...s, ...(u.art === 'gewicht' && { kg: zahl(w['k' + i]) ?? s.kg }), wdh: Math.round(zahl(w['w' + i]) ?? 0) })).filter(s => s.wdh > 0); S.speichere('training', 'einheiten', { ...e, uebungen: e.uebungen.map(y => (y === x ? { ...x, saetze: neu } : y)).filter(y => y.saetze.length) }); $('.blatt.ergebnis') && meldung('Geändert'); } });
+  formular({ titel: u.name, felder: a.flatMap((s, i) => (istLauf(u) ? [{ name: 'w' + i, text: `Runde ${i + 1}: Minuten`, zahl: true }] : u.art === 'gewicht' ? [{ name: 'k' + i, text: `Satz ${i + 1}: kg`, zahl: true }, { name: 'w' + i, text: `Satz ${i + 1}: Wdh`, zahl: true }] : [{ name: 'w' + i, text: `Satz ${i + 1}`, zahl: true }])), werte: Object.fromEntries(a.flatMap((s, i) => [['k' + i, kg(s.kg ?? 0)], ['w' + i, istLauf(u) ? kg(Math.round(s.wdh / 6) / 10) : s.wdh]])),
+    speichern: w => { const neu = a.map((s, i) => ({ ...s, ...(u.art === 'gewicht' && { kg: zahl(w['k' + i]) ?? s.kg }), wdh: Math.round((zahl(w['w' + i]) ?? 0) * (istLauf(u) ? 60 : 1)) })).filter(s => s.wdh > 0); S.speichere('training', 'einheiten', { ...e, uebungen: e.uebungen.map(y => (y === x ? { ...x, saetze: neu } : y)).filter(y => y.saetze.length) }); $('.blatt.ergebnis') && meldung('Geändert'); } });
 };

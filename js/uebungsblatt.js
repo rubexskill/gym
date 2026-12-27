@@ -3,12 +3,13 @@ import { $, $$, html, roh, ICON, PFEIL, sichererLink } from './hilfe.js';
 import { blatt, meldung, formular } from './blatt.js';
 import { aktionen } from './akt.js';
 import { figur } from './bausteine.js';
-import { uebung, suche, hatBild, MUSKELN, alle } from './uebungen.js';
+import { uebung, suche, hatBild, bewegungVon, istLauf, MUSKELN, alle } from './uebungen.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
 import { fuersHockey } from './hockey.js';
 import { satzText, kg, trend } from './logik.js';
 import { verlaufDiagramm } from './diagramm.js';
 import { kurzesDatum } from './zeit.js';
+import { belege, quellenZu } from './quellen.js';
 import * as S from './stand.js';
 
 export const farben = u => Object.fromEntries(Object.entries(u.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.gruen, wert: 1 } : { farbe: GLUT.gruen2, wert: .8 }]));
@@ -29,6 +30,7 @@ export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
       <div data-muskeln>${roh(muskelzeile())}</div>
       ${u.so.length ? html`<ol class="so">${u.so.map(s => html`<li>${s}</li>`)}</ol>` : ''}
       ${u.fehler ? html`<p class="fehler"><b>Häufiger Fehler</b>${u.fehler}</p>` : ''}
+      ${quellenZu(id).length ? html`<div class="belegt"><small>Belegt durch</small>${belege(quellenZu(id))}</div>` : ''}
       <div data-verlauf></div>
       <div class="gruppe">${video(u) ? html`<a class="gzl" href="${sichererLink(video(u))}" target="_blank" rel="noopener">${ICON.video}<span class="links">Dein Video</span>${ICON.extern}</a>` : html`<a class="gzl" href="https://www.youtube.com/results?search_query=${encodeURIComponent(u.name + ' richtige Technik')}" target="_blank" rel="noopener">${ICON.video}<span class="links">Video suchen</span>${ICON.extern}</a>`}
         <button class="gzl" data-video><span class="links">${video(u) ? 'Video ändern' : 'Eigenen Video-Link merken'}</span>${PFEIL}</button></div>`,
@@ -39,7 +41,7 @@ export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
     const r = S.naechstesMal(id, ziel), t = trend(l, S.heute());
     ort.innerHTML = String(html`<div class="kopfzeile"><h3>Dein Verlauf</h3>${t == null ? '' : html`<small class="neben">${t > 0 ? '+' : ''}${kg(t)} % in 8 Wochen</small>`}</div>
       <p class="naechst ${r.art}"><b>${r.text}: ${satzText(u, r)}</b> ${r.grund}</p>
-      ${l.length > 1 ? verlaufDiagramm(l.map(x => ({ datum: x.datum, wert: Math.round(x.wert * 10) / 10, text: x.saetze.map(s => satzText(u, s)).join(' · ') })), { einheit: u.art === 'gewicht' ? 'kg' : u.art === 'zeit' ? 's' : 'Wdh' }) : ''}
+      ${l.length > 1 ? verlaufDiagramm(l.map(x => ({ datum: x.datum, wert: istLauf(u) ? Math.round(x.saetze.reduce((s, y) => s + y.wdh, 0) / 6) / 10 : Math.round(x.wert * 10) / 10, text: x.saetze.map(s => satzText(u, s)).join(' · ') })), { einheit: u.art === 'gewicht' ? 'kg' : istLauf(u) ? 'Min' : u.art === 'zeit' ? 's' : 'Wdh' }) : ''}
       ${l.length > 1 && u.art === 'gewicht' ? html`<p class="hinweis">Die Linie zeigt, was du geschätzt einmal schaffen würdest.</p>` : ''}
       ${l.length ? html`<div class="gruppe letzte">${[...l].reverse().slice(0, 5).map(x => html`<div class="gzl"><span class="links ziffern">${x.saetze.map(s => satzText(u, s)).join(' · ')}</span><small>${kurzesDatum(x.datum)}</small></div>`)}</div>` : ''}`);
   }
@@ -49,12 +51,12 @@ export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
     if (f && !!f.dataset.feld !== feld) {
       feld = !feld; for (const k of $$('[data-feld]', b.el)) k.setAttribute('aria-pressed', String(!!k.dataset.feld === feld));
       $('[data-muskeln]', b.el).innerHTML = String(muskelzeile()); $('.vtipp', b.el)?.remove();
-      if (a3) { a3.uebung(feld ? h.bewegung : id); a3.muskeln(feld ? hockeyFarben(h) : farben(u)); a3.laufe(true); spielKnopf(); }
+      if (a3) { a3.uebung(feld ? h.bewegung : bewegungVon(id)); a3.muskeln(feld ? hockeyFarben(h) : farben(u)); a3.laufe(true); spielKnopf(); }
     }
     if (e.target.closest('[data-spiel]') && a3) { a3.laufe(!a3.laeuft); spielKnopf(); }
     if (e.target.closest('[data-video]')) formular({ titel: 'Video-Link', felder: [{ name: 'link', text: 'https://…' }], werte: { link: video(u) ?? '' }, speichern: w => { if (w.link && !/^https:\/\//.test(w.link)) return 'Der Link muss mit https:// anfangen.'; const l = (S.plan().videos ?? []).filter(x => x.id !== u.id); S.setzePlan({ videos: w.link ? [...l, { id: u.id, link: w.link }] : l }, false); b.zu(); zeigeUebung(id, { wdh }); } });
   });
-  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: id, muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); if (feld) { a3.uebung(h.bewegung); a3.muskeln(hockeyFarben(h), true); } setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
+  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: bewegungVon(id), muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); if (feld) { a3.uebung(h.bewegung); a3.muskeln(hockeyFarben(h), true); } setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
   if (teil === 'verlauf') setTimeout(() => $('[data-verlauf]', b.el)?.scrollIntoView({ block: 'start' }), 60);
   return b;
 }

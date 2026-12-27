@@ -1,5 +1,6 @@
 // Der Wochenplan: verteilt die Einheiten um Hockey, Spiele und Pausen herum. Reine Funktionen, ohne Anzeige.
-import { uebung } from './uebungen.js';
+import { uebung, istAusdauer, istHart } from './uebungen.js';
+import { laufMinuten } from './logik.js';
 import { plusTage, wochentage, montag, istTag, datumVon, inMinuten, TAGE, TAGE_LANG } from './zeit.js';
 
 const SPIEL = /\b(punkt|heim|auswärts|freundschafts|pokal|hockey|fu(ß|ss)ball|basketball|handball|volleyball|tennis)?-?spiel(tag)?\b|\bturnier\b|\bmatch\b|\bwettkampf\b/i, KEIN = /spiele?abend|videospiel|schauspiel|brettspiel|kartenspiel|hörspiel|spielplatz/i;
@@ -48,65 +49,107 @@ export const istBeine = e => beinAnteil(e) >= .34;
 function* auswahl(l, k, ab = 0, hier = []) { if (hier.length === k) { yield hier; return; } for (let i = ab; i < l.length; i++) yield* auswahl(l, k, i + 1, [...hier, l[i]]); }
 function* folgen(l) { if (l.length < 2) { yield l; return; } for (let i = 0; i < l.length; i++) for (const r of folgen([...l.slice(0, i), ...l.slice(i + 1)])) yield [l[i], ...r]; }
 
-/** Bewertet eine Verteilung. Höher ist besser, unter -90 ist sie nicht erlaubt. */
-function punkte(woche, belegt, sport, reihenfolge) {
-  let p = 0, amStueck = 0, laengste = 0, nr = 0, vorher = null;
-  for (const t of woche) {
-    const e = belegt.get(t), morgen = sport(plusTage(t, 1)), gestern = sport(plusTage(t, -1)), heute = sport(t);
-    if (e || heute.length) laengste = Math.max(laengste, ++amStueck); else amStueck = 0;
-    if (!e) { vorher = null; continue; }
-    const beine = istBeine(e);
-    if (beine && morgen.length) p -= morgen.some(s => s.spiel) ? 140 : 100;
-    if (beine && heute.length) p -= 60;
-    if (!beine && heute.length) p -= heute.some(s => s.spiel) ? 60 : 30;
-    if (beine && gestern.length) p -= gestern.some(s => s.spiel) ? 14 : 7;
-    if (beine && sport(plusTage(t, 2)).some(s => s.spiel)) p -= 9;
-    if (!beine && morgen.some(s => s.spiel)) p -= 11;
+/**
+ * Wie viele Ausdauer-Einheiten in eine Woche passen. Hockey ist selbst schon viel Laufen: Je mehr davon, desto weniger extra.
+ * fest: eigene Einstellung (0–3), wichtig: steht Ausdauer in den Prioritäten?
+ */
+export function ausdauerSoll({ sportTage = 0, fest = null, wichtig = true, viel = false }) {
+  if (fest != null) return Math.max(0, Math.min(3, fest));
+  return Math.max(0, (sportTage >= 3 ? 1 : 2) - (wichtig ? 0 : 1) - (viel ? 1 : 0));
+}
+
+/** Bewertet eine Verteilung. Höher ist besser. info[i] = Sport an Wochentag i (mit Nachbartagen). */
+function punkte(belegt, info, reihenfolge) {
+  let p = 0, amStueck = 0, laengste = 0, nr = 0, vorher = null, trainingstage = 0;
+  for (let i = 0; i < 7; i++) {
+    const a = belegt[i], x = info[i];
+    if (a || x.heute) { laengste = Math.max(laengste, ++amStueck); trainingstage++; } else amStueck = 0;
+    if (!a) { vorher = null; continue; }
+    if (a.lauf) {
+      if (x.heute) p -= x.heuteSpiel ? 70 : 40;
+      if (a.hart) { if (x.morgenSpiel) p -= 40; else if (x.morgen) p -= 6; if (x.gestern) p -= x.gesternSpiel ? 7 : 4; if (vorher?.beine) p -= 4; } else if (x.gesternSpiel) p += 2;
+      if (vorher?.lauf) p -= 10;
+    } else {
+      if (a.beine && x.morgen) p -= x.morgenSpiel ? 140 : 100;
+      if (x.heute) p -= a.beine ? 60 : x.heuteSpiel ? 60 : 30;
+      if (a.beine && x.gestern) p -= x.gesternSpiel ? 14 : 7;
+      if (a.beine && x.inZweiSpiel) p -= 9;
+      if (!a.beine && x.morgenSpiel) p -= 11;
+      if (a.beine && vorher?.hart) p -= 9;     // Sprünge brauchen frische Beine
+      const soll = reihenfolge.indexOf(a.id);
+      if (soll >= 0) { p -= Math.abs(soll - nr) * 1.5; nr++; }
+    }
     if (vorher) p -= 6;
-    const soll = reihenfolge.indexOf(e.id);
-    if (soll >= 0) { p -= Math.abs(soll - nr) * 1.5; nr++; }
-    p -= woche.indexOf(t) * .35;
-    vorher = e;
+    p -= i * .35;
+    vorher = a;
   }
   if (laengste >= 7) p -= 20;
   if (laengste >= 5) p -= 6;
+  if (trainingstage >= 7) p -= 60;     // ein Tag in der Woche bleibt ganz frei
   return p;
 }
+
+/** Kurze Ausdauer hinter einer Krafteinheit, wenn für einen eigenen Tag kein Platz ist. Erst Kraft, dann Laufen. */
+const anhang = lauf => (istHart(lauf) ? { id: 'intervalle_15_15', uebung: 'intervalle_15_15', saetze: 2, wdh: [360, 360], pause: 120 } : { id: 'rad', uebung: 'rad', saetze: 1, wdh: [900, 1200], pause: 0 });
 
 /**
  * Plan für eine Woche (Montag bis Sonntag): [{ datum, sport, einheit, erledigt:[], fest, vorbei }], dazu `ausgelassen`.
  * getan = Einheiten aus training.json, tage = eigene Festlegungen [{ id: datum, einheit: id | 'frei' }].
+ * proWoche zählt nur Krafteinheiten, ausdauer die Laufeinheiten.
  */
-export function wochenplan({ tag, heute, einheiten, tage = [], getan = [], sport, proWoche, letzte }) {
+export function wochenplan({ tag, heute, einheiten, tage = [], getan = [], sport, proWoche, letzte, ausdauer = {} }) {
   const w = wochentage(tag), inWoche = getan.filter(e => e.datum >= w[0] && e.datum <= w[6]), fest = new Map(tage.filter(x => x.einheit).map(x => [x.id, x.einheit]));
-  const n = Math.min(proWoche ?? einheiten.length, 6), nach = id => einheiten.find(e => e.id === id);
+  const nach = id => einheiten.find(e => e.id === id), kraft = einheiten.filter(e => !istAusdauer(e)), lauf = einheiten.filter(istAusdauer).sort((a, b) => istHart(b) - istHart(a));
+  const n = kraft.length ? Math.min(proWoche ?? kraft.length, 6) : 0;
   // Reihenfolge: nach der zuletzt gemachten Einheit geht es weiter
-  const zuletzt = letzte ?? [...getan].filter(e => nach(e.einheit) && e.datum < w[0]).sort((a, b) => a.datum.localeCompare(b.datum)).at(-1)?.einheit;
-  const start = (einheiten.findIndex(e => e.id === zuletzt) + 1) % Math.max(1, einheiten.length), rund = einheiten.length ? Array.from({ length: n }, (_, i) => einheiten[(start + i) % einheiten.length]) : [];
-  const offen = [...rund], nimm = id => { const i = offen.findIndex(e => e.id === id); if (i >= 0) offen.splice(i, 1); else offen.pop(); };
-  for (const e of inWoche) nimm(e.einheit);
+  const zuletzt = letzte ?? [...getan].filter(e => kraft.some(k => k.id === e.einheit) && e.datum < w[0]).sort((a, b) => a.datum.localeCompare(b.datum)).at(-1)?.einheit;
+  const start = (kraft.findIndex(e => e.id === zuletzt) + 1) % Math.max(1, kraft.length), offen = Array.from({ length: n }, (_, i) => kraft[(start + i) % kraft.length]);
+  const spTage = w.map(t => sport(t)), soll = lauf.length ? ausdauerSoll({ sportTage: spTage.filter(l => l.length).length, ...ausdauer }) : 0, laeufe = Array.from({ length: soll }, (_, i) => lauf[i % lauf.length]);
+  const nimm = id => { const l = lauf.some(e => e.id === id) ? laeufe : offen, i = l.findIndex(e => e.id === id); if (i >= 0) l.splice(i, 1); else l.pop(); };
+  for (const e of inWoche) {
+    const m = laufMinuten(e), gelaufen = m.hart + m.locker, nurLauf = istAusdauer(e);
+    if (!nurLauf) nimm(e.einheit);
+    if (gelaufen >= 8 && laeufe.length) { const i = laeufe.findIndex(x => istHart(x) === m.hart >= 5); laeufe.splice(i >= 0 ? i : laeufe.length - 1, 1); }
+  }
   const belegt = new Map();
   for (const t of w) { const f = fest.get(t); if (f && f !== 'frei' && nach(f) && t >= heute && !inWoche.some(e => e.datum === t)) { belegt.set(t, nach(f)); nimm(f); } }
-  const erledigtAm = new Map(inWoche.map(e => [e.datum, nach(e.einheit) ?? { id: '?', uebungen: e.uebungen?.map(x => ({ uebung: x.uebung, saetze: x.saetze.length })) }]));
-  const frei = w.filter(t => t >= heute && !belegt.has(t) && !erledigtAm.has(t) && !fest.has(t) && !(sport(t).length));
-  const gemischt = new Map([...erledigtAm, ...belegt]), folge = offen.map(e => e.id);
+  const erledigtAm = new Map(inWoche.map(e => [e.datum, nach(e.einheit) ?? { id: '?', uebungen: (e.uebungen ?? []).map(x => ({ uebung: x.uebung, saetze: x.saetze.length })) }]));
+  const frei = w.map((t, i) => i).filter(i => { const t = w[i]; return t >= heute && !belegt.has(t) && !erledigtAm.has(t) && !fest.has(t) && !spTage[i].length; });
+  const art = e => ({ id: e.id, lauf: istAusdauer(e), hart: istAusdauer(e) && istHart(e), beine: istBeine(e) }), spiel = l => l.some(s => s.spiel), vor = sport(plusTage(w[0], -1)), nach1 = sport(plusTage(w[6], 1)), nach2 = sport(plusTage(w[6], 2)), bei = i => (i < 0 ? vor : i > 7 ? nach2 : i > 6 ? nach1 : spTage[i]);
+  const info = w.map((_, i) => ({ heute: bei(i).length > 0, heuteSpiel: spiel(bei(i)), morgen: bei(i + 1).length > 0, morgenSpiel: spiel(bei(i + 1)), gestern: bei(i - 1).length > 0, gesternSpiel: spiel(bei(i - 1)), inZweiSpiel: spiel(bei(i + 2)) }));
+  const steht = w.map(t => { const e = erledigtAm.get(t) ?? belegt.get(t); return e ? art(e) : null; }), alle = [...offen, ...laeufe], arten = new Map(alle.map(e => [e, art(e)])), folge = offen.map(e => e.id);
+  // Was wegfällt, kostet: Kraft viel (Beine und Sprünge am meisten), Ausdauer wenig, weil sie hinten an eine Krafteinheit passt
+  const fehlt = l => alle.reduce((s, e, i) => s + (l.includes(i) ? 0 : i < offen.length ? 30 + offen.length - i + (arten.get(e).beine ? 8 : 0) : arten.get(e).hart ? 18 : 14), 0);
   let beste = null;
-  for (let k = Math.min(offen.length, frei.length); k >= 0 && !beste; k--) for (const wahl of auswahl(offen, k)) for (const f of folgen(wahl)) for (const d of auswahl(frei, k)) {
-    const b = new Map(gemischt); d.forEach((t, i) => b.set(t, f[i]));
-    const p = punkte(w, b, sport, folge) - offen.filter(e => !wahl.includes(e)).reduce((s, e) => s + (offen.length - offen.indexOf(e)), 0);
-    if (d.some((t, i) => istBeine(f[i]) && sport(plusTage(t, 1)).length)) continue;
-    if (!beste || p > beste.p + 1e-9) beste = { p, d, f };
+  for (let k = Math.min(alle.length, frei.length); k >= 0; k--) for (const wahl of auswahl([...alle.keys()], k)) {
+    const abzug = fehlt(wahl);
+    for (const f of folgen(wahl)) for (const d of auswahl(frei, k)) {
+      if (d.some((t, i) => arten.get(alle[f[i]]).beine && info[t].morgen)) continue;
+      const b = [...steht]; d.forEach((t, i) => { b[t] = arten.get(alle[f[i]]); });
+      const p = punkte(b, info, folge) - abzug;
+      if (!beste || p > beste.p + 1e-9) beste = { p, d, f };
+    }
   }
-  beste?.d.forEach((t, i) => belegt.set(t, beste.f[i]));
-  const drin = new Set(beste?.f);
-  const plan = w.map(t => ({ datum: t, sport: sport(t), einheit: belegt.get(t) ?? null, erledigt: inWoche.filter(e => e.datum === t), fest: fest.has(t), frei: fest.get(t) === 'frei', vorbei: t < heute }));
-  plan.ausgelassen = offen.filter(e => !drin.has(e));
+  beste?.d.forEach((t, i) => belegt.set(w[t], alle[beste.f[i]]));
+  const drin = new Set(beste?.f), rest = alle.filter((_, i) => !drin.has(i)), ueber = [];
+  for (const e of rest) {
+    if (!istAusdauer(e)) { ueber.push(e); continue; }
+    // Bester Platz hinten an einer Krafteinheit: Oberkörper, nicht vor einem Spiel, möglichst nicht vor Hockey oder schweren Beinen
+    const platz = w.map((t, i) => i).filter(i => { const x = belegt.get(w[i]); return x && w[i] >= heute && !istAusdauer(x) && !istBeine(x) && !x.dazu && !info[i].morgenSpiel && !fest.has(w[i]); })
+      .sort((a, b) => (info[a].morgen * 2 + (belegt.has(w[a + 1]) && istBeine(belegt.get(w[a + 1])) ? 1 : 0)) - (info[b].morgen * 2 + (belegt.has(w[b + 1]) && istBeine(belegt.get(w[b + 1])) ? 1 : 0)) || a - b)[0];
+    const x = platz != null && belegt.get(w[platz]), y = anhang(e);
+    if (x && !x.uebungen.some(z => z.uebung === y.uebung)) belegt.set(w[platz], { ...x, uebungen: [...x.uebungen, y], dazu: e.id });
+  }
+  const plan = w.map((t, i) => ({ datum: t, sport: spTage[i], einheit: belegt.get(t) ?? null, erledigt: inWoche.filter(e => e.datum === t), fest: fest.has(t), frei: fest.get(t) === 'frei', vorbei: t < heute }));
+  plan.ausgelassen = ueber;
   return plan;
 }
 
 /** Kurzer Grund, warum der Tag so aussieht. */
 export function grund(x, sport) {
   const morgen = sport(plusTage(x.datum, 1)), gestern = sport(plusTage(x.datum, -1));
+  if (x.einheit && istAusdauer(x.einheit)) return istHart(x.einheit) ? (morgen.some(s => s.spiel) ? 'Morgen ist Spiel, lauf lieber locker' : 'Genug Abstand zum nächsten Spiel') : gestern.some(s => s.spiel) ? 'Locker laufen nach dem Spiel' : 'Lockere Grundlage, kein Hockey heute';
+  if (x.einheit?.dazu) return 'Zum Schluss kurz Ausdauer, dafür bleibt ein Tag frei';
   if (x.einheit && istBeine(x.einheit)) return 'Morgen ist kein Sport, also Beine';
   if (x.einheit && morgen.length) return `Morgen ${morgen[0].spiel ? 'Spiel' : morgen[0].art}, die Beine bleiben frisch`;
   if (x.sport.length) return x.sport.some(s => s.spiel) ? 'Spieltag, sonst nichts' : 'Zählt als Training';
@@ -117,13 +160,21 @@ export function grund(x, sport) {
 export const tagName = (t, heute) => (t === heute ? 'Heute' : t === plusTage(heute, 1) ? 'Morgen' : t === plusTage(heute, -1) ? 'Gestern' : TAGE_LANG[datumVon(t).getDay()]);
 export const wocheVon = montag;
 
-/** Beispielplan, bis der echte aus dem Trainer-Chat kommt. */
+/**
+ * Beispielplan, bis der echte aus dem Trainer-Chat kommt. Drei Krafteinheiten treffen jeden großen Muskel zweimal pro Woche,
+ * Sprünge stehen am Anfang, Ausdauer hat eigene Tage. Warum, steht mit Quellen in js/quellen.js.
+ */
 const x = (uebung, saetze, wdh, pause, extra) => ({ id: uebung, uebung, saetze, wdh, pause, ...extra });
+export const LAUFEINHEITEN = [
+  { id: 'intervalle', name: 'Intervalle', hinweis: 'Ausdauer, 4×4 Minuten', bild: 'laufen', uebungen: [x('intervalle_4x4', 4, [240, 240], 180)] },
+  { id: 'dauerlauf', name: 'Dauerlauf', hinweis: 'Lockere Grundlage', bild: 'laufen', uebungen: [x('laufen', 1, [1500, 2400], 0)] },
+];
 export const BEISPIELPLAN = {
   einheiten: [
-    { id: 'push', name: 'Push', hinweis: 'Brust, Schultern, Trizeps', bild: 'bankdruecken', uebungen: [x('bankdruecken', 3, [6, 8], 150), x('schulterdruecken', 3, [8, 10], 120), x('kabelfliegende', 3, [12, 15], 60, { super: 'a' }), x('seitheben', 3, [12, 15], 60, { super: 'a' }), x('trizepsdruecken', 3, [10, 12], 60), x('plank', 3, [30, 60], 45)] },
-    { id: 'pull', name: 'Pull', hinweis: 'Rücken, Bizeps, hintere Schulter', bild: 'klimmzuege', uebungen: [x('klimmzuege', 3, [5, 8], 150), x('rudern', 3, [8, 10], 120), x('kabelrudern', 3, [10, 12], 90), x('face_pulls', 3, [12, 15], 60, { super: 'a' }), x('hammercurls', 3, [10, 12], 60, { super: 'a' }), x('seitstuetz', 3, [20, 40], 45)] },
-    { id: 'beine', name: 'Beine', hinweis: 'Beine, Po, Sprungkraft', bild: 'kniebeugen', uebungen: [x('box_jumps', 4, [4, 5], 120), x('kniebeugen', 3, [6, 8], 180), x('rum_kreuzheben', 3, [8, 10], 120), x('bulgarisch', 3, [8, 10], 90), x('wadenheben', 3, [12, 15], 60), x('pallof_press', 3, [10, 12], 60)] },
+    { id: 'push', name: 'Push', hinweis: 'Brust, Schultern, Arme', bild: 'bankdruecken', uebungen: [x('bankdruecken', 3, [6, 8], 150), x('schulterdruecken', 3, [8, 10], 120), x('kabelfliegende', 3, [12, 15], 60, { super: 'a' }), x('seitheben', 3, [12, 15], 60, { super: 'a' }), x('latzug', 3, [8, 12], 75, { super: 'b' }), x('trizepsdruecken', 3, [10, 12], 75, { super: 'b' })] },
+    { id: 'beine', name: 'Beine', hinweis: 'Sprünge, Beine, Rumpf', bild: 'kniebeugen', uebungen: [x('box_jumps', 4, [4, 5], 120), x('seitspruenge', 3, [5, 6], 90), x('kniebeugen', 3, [6, 8], 180), x('rum_kreuzheben', 3, [8, 10], 120), x('nordic_curls', 2, [4, 6], 90), x('pallof_press', 3, [10, 12], 60)] },
+    { id: 'pull', name: 'Pull', hinweis: 'Rücken, Bizeps, etwas Brust', bild: 'klimmzuege', uebungen: [x('klimmzuege', 3, [5, 8], 150), x('rudern', 3, [8, 10], 120), x('schraegbankdruecken', 3, [8, 10], 120), x('face_pulls', 3, [12, 15], 60, { super: 'a' }), x('hammercurls', 3, [10, 12], 60, { super: 'a' }), x('seitstuetz', 3, [20, 40], 45)] },
+    ...LAUFEINHEITEN,
   ],
   tage: [], spiele: [], entlastungen: [], regeln: { proWoche: 3 }, beispiel: true,
 };

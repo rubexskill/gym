@@ -46,6 +46,7 @@ export function rundeGewicht(x, u, auf = 0) {
 export function naechstes(id, ziel, v, { entlastung = false } = {}) {
   const u = uebung(id), [min, max] = ziel ?? u.wdh, gew = u.art === 'gewicht', schritt = u.schritt || 2.5, z = v.filter(x => !x.leicht), l = z.at(-1);
   if (!l) return { art: 'neu', kg: gew ? u.start ?? u.stange ?? 10 : null, wdh: min, text: 'Zum Einstieg', grund: gew ? 'Such dir ein Gewicht, bei dem noch 2–3 Wiederholungen gehen würden.' : 'Fang locker an und taste dich heran.' };
+  if (u.gruppe === 'Ausdauer') return naechsterLauf(u, [min, max], l, entlastung);
   const s = l.saetze, k = gew ? Math.max(...s.map(x => n(x.kg) ?? 0)) : n(l.best?.kg), haupt = gew ? s.filter(x => (n(x.kg) ?? 0) >= k - .01) : s;
   const gefuehl = haupt.map(x => x.g).filter(Boolean), hart = gefuehl.filter(g => g === 'h').length, leicht = gefuehl.length > 0 && gefuehl.every(g => g === 'l');
   const alleOben = haupt.every(x => x.wdh >= max), untenRaus = haupt.filter(x => x.wdh < min).length, mitte = Math.max(min, Math.min(...haupt.map(x => x.wdh)));
@@ -63,6 +64,16 @@ export function naechstes(id, ziel, v, { entlastung = false } = {}) {
   if (leicht && mitte >= min) return { art: 'steigern', kg: rundeGewicht(k + schritt, u), wdh: Math.max(min, mitte - 1), text: 'Steigern', grund: `War leicht. Probier ${kg(schritt)} kg mehr.` };
   const w = Math.min(max, mitte + 1);
   return { art: 'steigern', kg: k, wdh: w, text: 'Eine mehr', grund: `Gleiches Gewicht, ${w} statt ${mitte} Wiederholungen. Bei ${max} kommt Gewicht dazu.` };
+}
+/** Ausdauer: Intervalle bleiben gleich lang und werden schneller, lockere Läufe werden langsam länger. */
+function naechsterLauf(u, [min, max], l, entlastung) {
+  const w = l.best.wdh, g = l.saetze.map(x => x.g).filter(Boolean), leicht = g.length > 0 && g.every(x => x === 'l'), hart = g.filter(x => x === 'h').length * 2 > g.length;
+  if (entlastung) return { art: 'entlastung', kg: null, wdh: min, text: 'Leichte Woche', grund: u.hart ? 'Eine Runde weniger, gleiches Tempo.' : 'Kürzer und ganz locker.' };
+  if (u.hart) return leicht ? { art: 'steigern', kg: null, wdh: min, text: 'Etwas schneller', grund: 'Letztes Mal war es leicht. Lauf die schnellen Teile einen Tick schneller.' }
+    : { art: 'halten', kg: null, wdh: min, text: 'Gleiches Tempo', grund: hart ? 'Letztes Mal war es hart. Fang die erste Runde ruhiger an.' : 'Alle Runden gleich schnell. Wenn es leicht wird, etwas schneller.' };
+  if (hart) return { art: 'halten', kg: null, wdh: Math.max(300, runde(w, 60)), text: 'Gleich lang', grund: 'Letztes Mal war es hart. Lauf langsamer, nicht länger.' };
+  const neu = Math.max(w, Math.min(max, Math.max(runde(w * 1.1, 60), runde(w, 60) + 60)));
+  return neu > w ? { art: 'steigern', kg: null, wdh: neu, text: 'Etwas länger', grund: `${dauerS(neu)} statt ${dauerS(runde(w, 60))}. Steigere langsam, das Tempo bleibt locker.` } : { art: 'halten', kg: null, wdh: neu, text: 'Reicht so', grund: 'Lang genug. Bleib locker dabei.' };
 }
 const arbeitHart = (x, min) => { const k = Math.max(...x.saetze.map(s => n(s.kg) ?? 0)), h = x.saetze.filter(s => (n(s.kg) ?? 0) >= k - .01); return h.filter(s => s.wdh < min).length * 2 >= h.length; };
 
@@ -95,7 +106,7 @@ export function scheiben(k, stange = 20, vorrat = SCHEIBEN) {
 /** Geschätzte Dauer in Minuten, mit Aufwärmen. */
 export function dauer(uebungen, { auf = 6 } = {}) {
   let s = auf * 60;
-  for (const x of uebungen) { const u = uebung(x.uebung), z = x.wdh ?? u.wdh, je = u.art === 'zeit' ? z[1] : z[1] * 3.2 + 8; s += x.saetze * (je * (u.einseitig ? 1.8 : 1) + (x.super ? (x.pause ?? u.pause) * .55 : x.pause ?? u.pause)) + 70; }
+  for (const x of uebungen) { const u = uebung(x.uebung), z = x.wdh ?? u.wdh; if (u.gruppe === 'Ausdauer') { s += x.saetze * (z[0] + z[1]) / 2 + (x.saetze - 1) * (x.pause ?? u.pause); continue; } const je = u.art === 'zeit' ? z[1] : z[1] * 3.2 + 8; s += x.saetze * (je * (u.einseitig ? 1.8 : 1) + (x.super ? (x.pause ?? u.pause) * .55 : x.pause ?? u.pause)) + 70; }
   return Math.round(s / 60 / 5) * 5;
 }
 
@@ -117,6 +128,7 @@ export function kuerze(uebungen, ziel = 30) {
 /** Aufwärmen passend zur Einheit, etwa fünf Minuten: [{ uebung, wdh }] */
 export function aufwaermen(ids, kurz = false) {
   const us = ids.map(uebung), hat = f => us.filter(f).length, unten = hat(u => ['Beine', 'Explosiv'].includes(u.gruppe)), oben = hat(u => ['Drücken', 'Ziehen'].includes(u.gruppe));
+  if (us.length && us.every(u => u.gruppe === 'Ausdauer')) return (us.some(u => u.hart) ? [['laufen', kurz ? 240 : 420], ['beinpendel', 12], ['hampelmann', 30]] : [['beinpendel', 12]]).map(([u, w]) => ({ uebung: u, wdh: w }));
   const l = kurz ? [['hampelmann', 45]] : [[unten ? 'rad' : 'laufen', 180]];
   if (unten) l.push(['beinpendel', 12], ['glute_bridge', 12], ['weltbeste_dehnung', 5]);
   if (oben) l.push(['armkreisen', 30], ['band_auseinander', 15]);
@@ -135,10 +147,10 @@ export function muskelSaetze(einheiten, von, bis) {
     for (const x of e.uebungen ?? []) {
       const u = uebung(x.uebung), a = arbeit(x);
       if (!a.length || u.gruppe === 'Aufwärmen') continue;
-      for (const [m, w] of Object.entries(u.muskeln)) {
-        const z = aus[m] ??= { saetze: 0, zuletzt: null, letzteSaetze: 0 };
+      for (const [m, w0] of Object.entries(u.muskeln)) {
+        const w = u.gruppe === 'Ausdauer' ? w0 * .5 : w0, z = aus[m] ??= { saetze: 0, zuletzt: null, letzteSaetze: 0 };
         if (e.datum >= von) z.saetze += a.length * w;
-        if (w === 1 || !z.zuletzt) { if (!z.zuletzt || e.datum > z.zuletzt) { z.zuletzt = e.datum; z.letzteSaetze = 0; } if (e.datum === z.zuletzt) z.letzteSaetze += a.length * w; }
+        if (w0 === 1 || !z.zuletzt) { if (!z.zuletzt || e.datum > z.zuletzt) { z.zuletzt = e.datum; z.letzteSaetze = 0; } if (e.datum === z.zuletzt) z.letzteSaetze += a.length * w; }
       }
     }
   }
@@ -178,6 +190,12 @@ export function rekorde(einheiten, einheit) {
 export const volumen = e => (e.uebungen ?? []).reduce((s, x) => s + arbeit(x).reduce((a, y) => a + (n(y.kg) ?? 0) * y.wdh, 0), 0);
 export const satzZahl = e => (e.uebungen ?? []).reduce((s, x) => s + (uebung(x.uebung).gruppe === 'Aufwärmen' ? 0 : arbeit(x).length), 0);
 
+/** Ausdauer-Minuten einer Einheit: { hart, locker } */
+export function laufMinuten(e) {
+  const m = { hart: 0, locker: 0 };
+  for (const x of e.uebungen ?? []) { const u = uebung(x.uebung); if (u.gruppe === 'Ausdauer') m[u.hart ? 'hart' : 'locker'] += arbeit(x).reduce((s, y) => s + y.wdh, 0) / 60; }
+  return m;
+}
 /** Trend einer Übung in Prozent über die letzten Wochen (Vergleich der Mittel, damit ein schlechter Tag nicht zählt). */
 export function trend(v, heute, tage = 56) {
   const l = v.filter(x => !x.leicht && x.datum >= plusTage(heute, -tage));

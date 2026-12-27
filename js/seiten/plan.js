@@ -3,19 +3,22 @@ import { $, html, zeige, ICON, PFEIL, neueId } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { blatt, formular, meldung, menue } from '../blatt.js';
 import { figur, tagArt } from '../bausteine.js';
-import { uebung, kurzName, bereiche } from '../uebungen.js';
+import { uebung, kurzName, bereiche, istAusdauer, istLauf } from '../uebungen.js';
 import { zielText, dauerS } from '../logik.js';
 import { grund, istBeine } from '../planer.js';
 import { sortierbar } from '../sortieren.js';
 import { waehleUebung } from '../uebungsblatt.js';
 import { TAGE, datumVon, plusTage, kurzesDatum, kurzZeit, montag } from '../zeit.js';
 import { ersetze } from '../speicher.js';
+import { belege, planWarum, quellenFuer } from '../quellen.js';
+import { POSITIONEN } from '../profil.js';
+import { rang } from '../ratgeber.js';
 import * as S from '../stand.js';
 
 function wochenListe(start, titel) {
   const h = S.heute(), l = S.woche(start).filter(x => x.datum >= h || S.getanAm(x.datum).kraft.length || S.getanAm(x.datum).sport.length), leicht = S.istEntlastung(start);
   return html`<section class="karte"><div class="kopfzeile"><h2 class="titel">${titel}</h2>${leicht ? html`<button class="textknopf gross" data-akt="leichtWeg" data-w="${montag(start)}">Leichte Woche ✓</button>` : html`<button class="textknopf gross" data-akt="leichtAn" data-w="${montag(start)}">Leichte Woche</button>`}</div>
-    <div class="tagliste">${l.map(x => { const g = S.getanAm(x.datum), a = tagArt(x, g), s = x.sport[0], w = !x.vorbei && !g.kraft.length ? grund(x, S.sport) : ''; return html`<button class="tagzl ${a.k} ${x.datum === h ? 'heute' : ''}" data-akt="${g.kraft.length ? 'einheitZeigen' : 'tagMenue'}" data-id="${g.kraft[0]?.id ?? ''}" data-tag="${x.datum}"><span class="wann"><b>${TAGE[datumVon(x.datum).getDay()]}</b><small>${datumVon(x.datum).getDate()}.</small></span><span class="wkreis">${a.i || html`<i></i>`}</span><span class="links"><b>${s?.spiel ? s.titel : a.t || 'Pause'}${x.sport.length && x.einheit ? ` + ${x.einheit.name}` : ''}</b><small>${[s?.zeit && !g.kraft.length ? kurzZeit(s.zeit) + ' Uhr' : '', g.kraft.length ? 'geschafft' : w].filter(Boolean).join(' · ').replace(' · Zählt', ' · zählt')}</small></span>${x.fest ? html`<em>fest</em>` : ''}</button>`; })}</div>
+    <div class="tagliste">${l.map(x => { const g = S.getanAm(x.datum), a = tagArt(x, g), s = x.sport[0], w = !x.vorbei && !g.kraft.length ? grund(x, S.sport) : ''; return html`<button class="tagzl ${a.k} ${x.datum === h ? 'heute' : ''}" data-akt="${g.kraft.length ? 'einheitZeigen' : 'tagMenue'}" data-id="${g.kraft[0]?.id ?? ''}" data-tag="${x.datum}"><span class="wann"><b>${TAGE[datumVon(x.datum).getDay()]}</b><small>${datumVon(x.datum).getDate()}.</small></span><span class="wkreis">${a.i || html`<i></i>`}</span><span class="links"><b>${s?.spiel ? s.titel : a.lang ?? (a.t || 'Pause')}${x.sport.length && x.einheit ? ` + ${x.einheit.name}` : x.einheit?.dazu && !g.kraft.length ? ' + Laufen' : ''}</b><small>${[s?.zeit && !g.kraft.length ? kurzZeit(s.zeit) + ' Uhr' : '', g.kraft.length ? 'geschafft' : w].filter(Boolean).join(' · ').replace(' · Zählt', ' · zählt')}</small></span>${x.fest ? html`<em>fest</em>` : ''}</button>`; })}</div>
     ${S.woche(start).ausgelassen?.length && start === h ? html`<p class="hinweis">Diese Woche ist kein guter Platz mehr für ${S.woche(start).ausgelassen.map(e => e.name).join(' und ')}. Nächste Woche geht es damit weiter.</p>` : ''}</section>`;
 }
 export function zeichne(el) {
@@ -24,9 +27,11 @@ export function zeichne(el) {
     ${S.istBeispiel() ? html`<div class="einladung schmal"><b>Das ist ein Beispielplan</b><p>Ändere ihn, wie du willst. Deinen echten Plan bringt dein Trainer.</p></div>` : ''}
     <div class="spalten"><div class="spalte">${wochenListe(h, 'Diese Woche')}${wochenListe(plusTage(h, 7), 'Nächste Woche')}</div>
     <div class="spalte"><section class="karte"><div class="kopfzeile"><h2 class="titel">Einheiten</h2><button class="textknopf gross" data-akt="einheitNeu">Neu</button></div>
-      <div class="einheiten">${p.einheiten.map(e => html`<button class="einheitkarte" data-akt="einheitBearbeiten" data-id="${e.id}">${figur(e.bild ?? e.uebungen[0]?.uebung ?? '')}<b>${e.name}</b><small>${bereiche(e.uebungen.map(x => x.uebung)).join(', ')}</small><em>${e.uebungen.length} Übungen · ${S.minutenVon(e)} Min</em></button>`)}</div></section>
+      <div class="einheiten">${p.einheiten.map(e => html`<button class="einheitkarte" data-akt="einheitBearbeiten" data-id="${e.id}">${figur(e.bild ?? e.uebungen[0]?.uebung ?? '')}<b>${e.name}</b><small>${istAusdauer(e) ? e.hinweis ?? 'Ausdauer' : bereiche(e.uebungen.map(x => x.uebung)).join(', ')}</small><em>${istAusdauer(e) ? '' : `${e.uebungen.length} Übungen · `}${S.minutenVon(e)} Min</em></button>`)}</div></section>
     <section class="karte"><div class="kopfzeile"><h2 class="titel">Meine Prioritäten</h2><button class="textknopf gross" data-akt="prioNeu">Dazu</button></div>
-      ${prio.length ? html`<div class="prios">${prio.map((x, i) => html`<div class="priozl" data-zeile="${x.id}"><span class="nr">${i + 1}</span><button class="links" data-akt="prioWeg" data-id="${x.id}"><b class="eine">${x.name}</b></button><span class="griff" aria-label="Verschieben">${ICON.griff}</span></div>`)}</div><p class="hinweis">Plan und Vorschläge richten sich nach der Reihenfolge.</p>` : html`<p class="hinweis">Was ist dir am wichtigsten? Zum Beispiel erst Hockey, dann Sprungkraft, dann Kraft.</p><button class="knopf zweit" data-akt="prioVorschlag">Hockey, Sprungkraft, Kraft übernehmen</button>`}</section>
+      ${prio.length ? html`<div class="prios">${prio.map((x, i) => html`<div class="priozl" data-zeile="${x.id}"><span class="nr">${i + 1}</span><button class="links" data-akt="prioWeg" data-id="${x.id}"><b class="eine">${x.name}</b></button><span class="griff" aria-label="Verschieben">${ICON.griff}</span></div>`)}</div>` : ''}<p class="hinweis">Zieh sie in deine Reihenfolge. Plan und Vorschläge richten sich danach, und Hockey gibt immer den Rahmen vor.</p>${rang(prio, 'ausdauer') === 9 ? html`<button class="knopf zweit" data-akt="prioVorschlag">Ausdauer, Sprungkraft, Aussehen</button>` : ''}</section>
+    <section class="karte"><div class="kopfzeile"><h2 class="titel">Warum dieser Plan?</h2></div>
+      <button class="posknopf" data-akt="position"><span class="wkreis">${ICON.hockey}</span><span class="links"><b>${POSITIONEN[p.regeln?.position]?.name ?? 'Deine Position im Hockey'}</b><small>${POSITIONEN[p.regeln?.position]?.text ?? 'Sag mir, wo du spielst. Dann passen Läufe und Beinübungen dazu.'}</small></span>${PFEIL}</button>${planWarum()}</section>
     ${sp.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Spiele</h2></div><div class="tagliste">${sp.map(s => html`<button class="tagzl spiel" data-akt="spielZeigen" data-id="${s.id}"><span class="wann"><b>${TAGE[datumVon(s.datum).getDay()]}</b><small>${datumVon(s.datum).getDate()}.</small></span><span class="wkreis">${ICON.spiel}</span><span class="links"><b class="eine">${s.titel || 'Spiel'}</b><small>${kurzesDatum(s.datum)}${s.zeit ? ` · ${kurzZeit(s.zeit)} Uhr` : ''}</small></span>${PFEIL}</button>`)}</div></section>` : ''}</div></div>`);
   const box = $('.prios', el);
   if (box && !box.dataset.an) { box.dataset.an = 1; sortierbar(box, ids => ersetze('ziele', { prioritaeten: ids.map(id => S.prioritaeten().find(x => x.id === id)) })); }
@@ -47,9 +52,17 @@ aktionen.spielNeu = () => spielForm();
 aktionen.spielZeigen = b => spielForm(S.plan().spiele.find(s => s.id === b.dataset.id));
 
 // ── Prioritäten ───────────────────────────────────────────
-aktionen.prioNeu = () => formular({ titel: 'Priorität', felder: [{ name: 'name', text: 'z. B. Ausdauer' }], speichern: w => { if (!w.name) return 'Was ist dir wichtig?'; S.speichere('ziele', 'prioritaeten', { name: w.name }); } });
-aktionen.prioVorschlag = () => ersetze('ziele', { prioritaeten: ['Hockey', 'Sprungkraft', 'Kraft'].map(name => ({ id: neueId(), name })) });
-aktionen.prioWeg = b => { const r = b.getBoundingClientRect(), p = S.prioritaeten().find(x => x.id === b.dataset.id); menue(r.left, r.bottom, p.name, [{ text: 'Umbenennen', tu: () => formular({ titel: 'Priorität', felder: [{ name: 'name', text: 'Name' }], werte: p, speichern: w => { if (!w.name) return 'Bitte einen Namen.'; S.speichere('ziele', 'prioritaeten', { ...p, name: w.name }); } }) }, { text: 'Entfernen', rot: true, tu: () => { const z = S.entferne('ziele', 'prioritaeten', p.id); meldung('Entfernt', { text: 'Rückgängig', tu: z }); } }]); };
+aktionen.prioNeu = () => formular({ titel: 'Priorität', felder: [{ name: 'name', text: 'z. B. Ausdauer' }], speichern: w => { if (!w.name) return 'Was ist dir wichtig?'; S.festePrioritaeten(); S.speichere('ziele', 'prioritaeten', { name: w.name }); } });
+aktionen.prioVorschlag = () => ersetze('ziele', { prioritaeten: ['Ausdauer', 'Sprungkraft', 'Aussehen (Muskeln)'].map(name => ({ id: neueId(), name })) });
+aktionen.prioWeg = b => { const r = b.getBoundingClientRect(), p = S.prioritaeten().find(x => x.id === b.dataset.id); menue(r.left, r.bottom, p.name, [{ text: 'Umbenennen', tu: () => formular({ titel: 'Priorität', felder: [{ name: 'name', text: 'Name' }], werte: p, speichern: w => { if (!w.name) return 'Bitte einen Namen.'; S.festePrioritaeten(); S.speichere('ziele', 'prioritaeten', { ...p, name: w.name }); } }) }, { text: 'Entfernen', rot: true, tu: () => { if (S.prioritaeten().length < 2) return meldung('Eine muss bleiben'); S.festePrioritaeten(); const z = S.entferne('ziele', 'prioritaeten', p.id); meldung('Entfernt', { text: 'Rückgängig', tu: z }); } }]); };
+
+// ── Position ──────────────────────────────────────────────
+const meter = m => m.toLocaleString('de-DE');
+aktionen.position = () => {
+  const b = blatt({ titel: 'Deine Position', dateien: ['plan'], inhalt: () => { const k = S.plan().regeln?.position, q = POSITIONEN[k]; return html`<div class="auswahl zwei">${Object.entries(POSITIONEN).map(([id, x]) => html`<button data-pos="${id}" aria-pressed="${id === k ? 'true' : 'false'}">${x.name}</button>`)}</div>
+      ${q ? html`<p class="fliess">${q.text}</p>${q.zahlen ? html`<h3>So viel laufen Profis dort pro Spiel</h3><div class="gruppe"><div class="gzl"><span class="links">Gesamt</span><b class="ziffern">${meter(q.zahlen.strecke)} m</b></div><div class="gzl"><span class="links">Davon schnell</span><b class="ziffern">${meter(q.zahlen.schnell)} m</b></div><div class="gzl"><span class="links">Davon Sprint</span><b class="ziffern">${meter(q.zahlen.sprint)} m</b></div></div>${belege(['james21'])}` : ''}<p class="hinweis">Passt etwas im Plan nicht dazu, steht ein Vorschlag auf „Heute“.</p>` : html`<p class="hinweis">Danach richten sich die Vorschläge für Läufe und Beine.</p>`}`; } });
+  b.el.addEventListener('click', e => { const k = e.target.closest('[data-pos]')?.dataset.pos; if (k) { S.setzePlan({ regeln: { ...S.plan().regeln, position: S.plan().regeln?.position === k ? null : k } }, false); b.neu(); } });
+};
 
 // ── Einheit bearbeiten ────────────────────────────────────
 const sichere = e => S.setzePlan({ einheiten: S.plan().einheiten.some(x => x.id === e.id) ? S.plan().einheiten.map(x => (x.id === e.id ? e : x)) : [...S.plan().einheiten, e] });
@@ -59,11 +72,11 @@ function bearbeite(id) {
   let auf = null;
   const e = () => S.einheit(id), setze = l => { sichere({ ...e(), uebungen: l }); };
   const b = blatt({ titel: e().name, dateien: ['plan'], art: 'planblatt', kopf: html`<button data-mehr aria-label="Mehr">${ICON.mehr}</button>`,
-    inhalt: () => { const x = e(); if (!x) return ''; return html`<p class="hinweis">Etwa ${S.minutenVon(x, '2000-01-01')} Minuten${istBeine(x) ? '. Schwere Beine: nie am Tag vor Hockey oder einem Spiel' : ''}.</p>
+    inhalt: () => { const x = e(); if (!x) return ''; return html`<p class="hinweis">Etwa ${S.minutenVon(x, '2000-01-01')} Minuten${istBeine(x) ? '. Schwere Beine: nie am Tag vor Hockey oder einem Spiel' : ''}.</p>${belege(quellenFuer(x.uebungen.map(y => y.uebung)))}
       <div class="gruppe bearbeiten">${x.uebungen.map((y, i) => { const u = uebung(y.uebung), n = x.uebungen[i + 1], paar = y.super && n?.super === y.super, offen = auf === y.uebung; return html`<div class="bzl ${paar ? 'paar' : ''} ${offen ? 'offen' : ''}" data-zeile="${y.uebung}"><div class="bkopf"><button class="bauf" data-auf="${y.uebung}" aria-expanded="${offen ? 'true' : 'false'}"><span class="uebild">${figur(y.uebung)}</span><span class="links"><b class="name">${kurzName(y.uebung)}</b><small>${y.saetze} × ${zielText(u, y.wdh)} · Pause ${dauerS(y.pause ?? u.pause)}</small></span></button><span class="griff">${ICON.griff}</span></div>
         ${offen ? html`<div class="bmehr">
-          <div class="gzl"><span class="links">Sätze</span>${zl('saetze', y.saetze)}</div>
-          <div class="gzl"><span class="links">${u.art === 'zeit' ? 'Sekunden' : 'Wdh'}</span>${zl('von', y.wdh[0])}<span>–</span>${zl('bis', y.wdh[1])}</div>
+          <div class="gzl"><span class="links">${istLauf(u) ? 'Runden' : 'Sätze'}</span>${zl('saetze', y.saetze)}</div>
+          <div class="gzl"><span class="links">${istLauf(u) ? 'Minuten' : u.art === 'zeit' ? 'Sekunden' : 'Wdh'}</span>${u.hart ? zl('gleich', y.wdh[0], Math.round(y.wdh[0] / 60)) : html`${zl('von', y.wdh[0], istLauf(u) ? Math.round(y.wdh[0] / 60) : y.wdh[0])}<span>–</span>${zl('bis', y.wdh[1], istLauf(u) ? Math.round(y.wdh[1] / 60) : y.wdh[1])}`}</div>
           <div class="gzl"><span class="links">Pause</span>${zl('pause', y.pause ?? u.pause, dauerS(y.pause ?? u.pause))}</div>
           ${n ? html`<label class="gzl"><span class="links">Supersatz mit ${uebung(n.uebung).name}</span><input class="schalter" type="checkbox" role="switch" data-super ${paar ? 'checked' : ''}></label>` : ''}
           <div class="knoepfe"><button class="knopf zweit" data-tausch>Tauschen</button><button class="knopf rot" data-weg>Entfernen</button></div></div>` : ''}</div>`; })}</div>
@@ -76,9 +89,10 @@ function bearbeite(id) {
     const h = s => ev.target.closest(s), l = e()?.uebungen ?? [], i = l.findIndex(y => y.uebung === auf), y = l[i];
     const a = h('[data-auf]'); if (a) { auf = auf === a.dataset.auf ? null : a.dataset.auf; return b.neu(); }
     const k = h('[data-k]');
-    if (k && y) { const r = Number(k.dataset.r), u = uebung(y.uebung), st = u.art === 'zeit' ? (y.wdh[1] >= 120 ? 60 : 5) : 1, n = { ...y, wdh: [...y.wdh] };
+    if (k && y) { const r = Number(k.dataset.r), u = uebung(y.uebung), st = u.art === 'zeit' ? (istLauf(u) || y.wdh[1] >= 120 ? 60 : 5) : 1, n = { ...y, wdh: [...y.wdh] };
       if (k.dataset.k === 'saetze') n.saetze = Math.max(1, Math.min(10, y.saetze + r)); if (k.dataset.k === 'pause') n.pause = Math.max(0, Math.min(300, (y.pause ?? u.pause) + r * 15));
-      if (k.dataset.k === 'von') { n.wdh[0] = Math.max(1, y.wdh[0] + r * st); n.wdh[1] = Math.max(n.wdh[0], n.wdh[1]); } if (k.dataset.k === 'bis') { n.wdh[1] = Math.max(1, y.wdh[1] + r * st); n.wdh[0] = Math.min(n.wdh[0], n.wdh[1]); }
+      if (k.dataset.k === 'gleich') n.wdh = [0, 1].map(() => Math.max(60, y.wdh[0] + r * 60));
+      if (k.dataset.k === 'von') { n.wdh[0] = Math.max(st, y.wdh[0] + r * st); n.wdh[1] = Math.max(n.wdh[0], n.wdh[1]); } if (k.dataset.k === 'bis') { n.wdh[1] = Math.max(1, y.wdh[1] + r * st); n.wdh[0] = Math.min(n.wdh[0], n.wdh[1]); }
       return setze(l.map(z => (z === y ? n : z))); }
     if (h('[data-weg]') && y) { const alt = l; setze(l.filter(z => z !== y)); return meldung(`${uebung(y.uebung).name} entfernt`, { text: 'Rückgängig', tu: () => setze(alt) }); }
     if (h('[data-tausch]') && y) return waehleUebung({ titel: 'Tauschen gegen', vorschlaege: uebung(y.uebung).tausch, beiWahl: id2 => { if (l.some(z => z.uebung === id2)) return meldung('Ist schon in der Einheit'); const u = uebung(id2); auf = id2; setze(l.map(z => (z === y ? { ...y, id: id2, uebung: id2, wdh: u.wdh, pause: u.pause } : z))); } });

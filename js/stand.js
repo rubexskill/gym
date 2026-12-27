@@ -2,10 +2,11 @@
 import { hole, ersetze, speichere, entferne, geraet, beiAenderung } from './speicher.js';
 import { dash } from './sync.js';
 import { sportAm, wochenplan, BEISPIELPLAN } from './planer.js';
-import { verlauf, naechstes, serie as rechneSerie, dauer } from './logik.js';
+import { verlauf, naechstes, serie as rechneSerie, dauer, laufMinuten } from './logik.js';
+import { bild as profilBild } from './profil.js';
 import { uebung, setzeEigene } from './uebungen.js';
 import { lage as rechneLage } from './athlytic.js';
-import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand } from './ratgeber.js';
+import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang } from './ratgeber.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
 
 export const heute = () => tag();
@@ -43,7 +44,7 @@ export const einheiten = () => training().einheiten;
 export const sport = t => einmal('sport' + t, () => sportAm(t, { spiele: plan().spiele, dash: dash(), sport: training().sport }));
 export const woche = (t = heute()) => einmal('woche' + montag(t), () => {
   const w = montag(t), jetzt = montag(heute()), letzte = w > jetzt ? woche(plusTage(w, -7)).filter(x => x.einheit).at(-1)?.einheit.id : undefined;
-  return wochenplan({ tag: t, heute: heute(), einheiten: plan().einheiten, tage: plan().tage, getan: einheiten(), sport, proWoche: plan().regeln?.proWoche, letzte });
+  return wochenplan({ tag: t, heute: heute(), einheiten: plan().einheiten, tage: plan().tage, getan: einheiten(), sport, proWoche: plan().regeln?.proWoche, letzte, ausdauer: { fest: plan().regeln?.ausdauer ?? null, wichtig: rang(prioritaeten(), 'ausdauer') < 9, viel: w === jetzt && (lage()?.verhaeltnis ?? 0) >= 1.4 } });
 });
 export const tagPlan = (t = heute()) => woche(t).find(x => x.datum === t);
 /** Übungen einer Einheit, in leichten Wochen mit einem Satz weniger. */
@@ -61,12 +62,23 @@ export const getanAm = t => einmal('getan' + t, () => {
   const geplant = t >= seit() && vorbei ? sport(t).filter(s => !von.some(v => v.art === s.art)) : [];
   return { kraft, sport: [...von.map(s => ({ ...s, titel: s.art })), ...geplant] };
 });
+/** Laufen und Hockey in Minuten je Woche, älteste zuerst: [{ w, lauf, hart, sport }] */
+export const laufWochen = (n = 8) => einmal('lauf' + n, () => Array.from({ length: n }, (_, i) => plusTage(montag(heute()), (i - n + 1) * 7)).map(w => {
+  const m = { w, lauf: 0, hart: 0, sport: 0 };
+  for (const e of einheiten()) if (e.datum >= w && e.datum < plusTage(w, 7)) { const x = laufMinuten(e); m.lauf += x.hart + x.locker; m.hart += x.hart; }
+  for (let i = 0; i < 7; i++) for (const s of getanAm(plusTage(w, i)).sport) m.sport += s.min ?? 90;
+  return m;
+}));
+export const profil = () => einmal('profil', () => profilBild(einheiten(), heute()));
 export const wochenZiel = () => plan().regeln?.streakZiel ?? 3;
 export const serie = () => einmal('serie', () => { const m = {}; for (let t = seit(); t <= heute(); t = plusTage(t, 1)) { const g = getanAm(t), n = (g.kraft.length ? 1 : 0) + g.sport.length; if (n) m[t] = n; } return rechneSerie(m, heute(), wochenZiel(), seit()); });
 
 // ── Athlytic, Rat ─────────────────────────────────────────
 export const lage = () => einmal('lage', () => rechneLage(hole('athlytic').tage, heute()));
-export const prioritaeten = () => hole('ziele').prioritaeten;
+/** Eigene Reihenfolge oder die Vorgabe: Ausdauer, Sprungkraft, Aussehen. */
+export const prioritaeten = () => (hole('ziele').prioritaeten.length ? hole('ziele').prioritaeten : PRIORITAETEN);
+/** Vor dem Ändern die Vorgabe zur eigenen Liste machen. */
+export const festePrioritaeten = () => { if (!hole('ziele').prioritaeten.length) ersetze('ziele', { prioritaeten: PRIORITAETEN.map(p => ({ ...p })) }); };
 export const ziele = () => hole('ziele').ziele;
 export const entlastung = () => einmal('entl', () => entlastungFaellig({ einheiten: einheiten(), entlastungen: plan().entlastungen, lage: lage(), heute: heute() }));
 export const arbeiten = () => einmal('arbeiten', () => {

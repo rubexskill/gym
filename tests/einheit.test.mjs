@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { setzeUebungen, uebung, suche, ALLE } from '../js/uebungen.js';
+import { setzeUebungen, uebung, suche, istAusdauer, istHart, ALLE } from '../js/uebungen.js';
 import * as L from '../js/logik.js';
 import * as P from '../js/planer.js';
 import { lies, zahlwort, tagAus, zeitAus } from '../js/text.js';
@@ -72,7 +72,7 @@ test('Scheiben, Aufwärmsätze, Dauer', () => {
   const a = L.aufwaermSaetze(uebung('bankdruecken'), 60); assert.deepEqual(a.map(x => x.kg), [25, 35, 47.5]);
   assert.deepEqual(L.aufwaermSaetze(uebung('bankdruecken'), 22.5), [{ art: 'w', kg: 20, wdh: 6 }].filter(() => false).concat(L.aufwaermSaetze(uebung('bankdruecken'), 22.5)));
   const p = P.BEISPIELPLAN.einheiten[0].uebungen, lang = L.dauer(p), k = L.kuerze(p, 30); assert.ok(lang >= 45 && lang <= 80, String(lang)); assert.ok(L.dauer(k, { auf: 4 }) <= 35, String(L.dauer(k, { auf: 4 }))); assert.equal(k[0].uebung, 'bankdruecken');
-  for (const e of P.BEISPIELPLAN.einheiten) assert.ok(L.aufwaermen(e.uebungen.map(x => x.uebung)).length >= 3);
+  for (const e of P.BEISPIELPLAN.einheiten) assert.ok(L.aufwaermen(e.uebungen.map(x => x.uebung)).length >= (e.id === 'dauerlauf' ? 1 : 3));
 });
 const dash = { einstellungen: { ferien: [{ id: 'f', von: '2027-03-25', bis: '2027-04-03' }], vorlagen: { schultag: { bloecke: [{ start: '17:00', ende: '18:30', titel: 'Hockeytraining', tage: ['Di'] }, { start: '17:00', ende: '18:30', titel: 'Hockeytraining', tage: ['Fr'] }] } } }, plan: { bloecke: [] }, termine: { termine: [] } };
 test('Sport aus dem Dashboard', () => {
@@ -83,7 +83,7 @@ test('Sport aus dem Dashboard', () => {
   assert.equal(P.sportAm('2027-03-09', { dash, sport: [{ datum: '2027-03-09', art: 'Hockey', faellt: true }] }).length, 0);
 });
 test('Wochenplan: keine schweren Beine vor Hockey oder Spiel', () => {
-  const E = P.BEISPIELPLAN.einheiten;
+  const E = P.BEISPIELPLAN.einheiten.filter(e => !istAusdauer(e));
   for (const spiele of [[], [{ id: 's', datum: '2027-03-13' }], [{ id: 's', datum: '2027-03-14' }]]) for (const heute of ['2027-03-08', '2027-03-10', '2027-03-11']) {
     const sport = t => P.sportAm(t, { dash, spiele }), w = P.wochenplan({ tag: heute, heute, einheiten: E, sport });
     const l = w.filter(x => x.einheit);
@@ -105,11 +105,43 @@ test('Version: App und Service Worker passen zusammen, jede Datei ist offline da
   const fs = await import('node:fs'), sw = fs.readFileSync('sw.js', 'utf8'), v = fs.readFileSync('js/version.js', 'utf8');
   assert.equal(/VERSION = (\d+)/.exec(sw)[1], /VERSION = (\d+)/.exec(v)[1]);
   for (const f of [...fs.readdirSync('js'), ...fs.readdirSync('js/seiten').map(x => 'seiten/' + x)].filter(x => x.endsWith('.js'))) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f + ' fehlt im Service Worker');
-  const { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json')); for (const u of uebungen) for (const i of [0, 1]) assert.ok(fs.existsSync(`bilder/uebungen/${u.id}-${i}.webp`), u.id);
+  const { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json')); for (const u of uebungen) for (const i of [0, 1]) assert.ok(fs.existsSync(`bilder/uebungen/${u.wie ?? u.id}-${i}.webp`), u.id);
 });
 test('Fürs Hockey: jede Übung hat eine Bewegung, die es gibt, und trainiert dort mindestens einen Muskel', async () => {
   const fs = await import('node:fs'), H = await import('../js/hockey.js'), bew = JSON.parse(fs.readFileSync('daten/bewegungen.json')).uebungen, { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json'));
   for (const u of uebungen) { const h = H.fuersHockey(u.id); assert.ok(h, u.id); assert.ok(bew[h.bewegung], h.bewegung); assert.ok(h.gleich.length, `${u.id}: kein gemeinsamer Muskel`); assert.ok(!/undefined|Das brauchst du hier auch/.test(h.satz), `${u.id}: eigener Satz fehlt`); assert.ok(h.satz.length <= 130, `${u.id}: ${h.satz.length}`); }
   const { schwung } = await import('../js/koerper3d.js'); assert.equal(schwung(0), 0); assert.equal(schwung(.5), 1); assert.ok(Math.abs(schwung(.1 + .3 * .62) - .5) < .01, 'trifft den Ball'); assert.ok(schwung(.999) < .01);
   const { fuersHockey } = H; assert.equal(fuersHockey('gibtsnicht'), null);
+});
+
+test('Ausdauer im Wochenplan: um Hockey herum, ein Tag frei, nichts Hartes vor dem Spiel, sonst hinter der Kraft', () => {
+  const E = P.BEISPIELPLAN.einheiten, plan = (o = {}) => P.wochenplan({ tag: '2027-03-08', heute: '2027-03-08', einheiten: E, ...o, sport: t => P.sportAm(t, { dash: o.dash ?? dash, spiele: o.spiele }) }), laeufe = w => w.filter(x => x.einheit && (istAusdauer(x.einheit) || x.einheit.dazu)).length;
+  for (const spiele of [[], [{ id: 's', datum: '2027-03-13' }], [{ id: 's', datum: '2027-03-14' }], [{ id: 's', datum: '2027-03-13' }, { id: 't', datum: '2027-03-14' }]]) {
+    const w = plan({ spiele }); assert.ok(w.some(x => !x.einheit && !x.sport.length), 'ein Tag ist frei'); assert.ok(laeufe(w) >= 1, 'mindestens ein Lauf'); assert.ok(w.some(x => x.einheit?.id === 'beine'), 'Beine und Sprünge bleiben drin');
+    for (const [i, x] of w.entries()) if (x.einheit && istHart(x.einheit)) assert.ok(!w[i + 1]?.sport.some(s => s.spiel), 'nichts Hartes vor dem Spiel');
+    for (const x of w) if (x.einheit?.dazu) assert.ok(!P.istBeine(x.einheit) && x.einheit.uebungen.at(-1).uebung !== x.einheit.uebungen[0].uebung);
+  }
+  const frei = plan({ dash: {} }); assert.equal(frei.filter(x => x.einheit).length, 5); assert.equal(frei.filter(x => x.einheit && istAusdauer(x.einheit)).length, 2, 'in den Ferien mehr Ausdauer');
+  assert.equal(laeufe(plan({ ausdauer: { fest: 0 } })), 0); assert.equal(P.ausdauerSoll({ sportTage: 3 }), 1); assert.equal(P.ausdauerSoll({ sportTage: 2, viel: true }), 1); assert.equal(P.ausdauerSoll({ sportTage: 3, wichtig: false }), 0);
+  // Schon gelaufen: diese Woche kommt nicht noch ein Intervalltag dazu
+  const getan = [{ id: 'g', datum: '2027-03-08', einheit: 'intervalle', uebungen: [{ uebung: 'intervalle_4x4', saetze: Array(4).fill({ wdh: 240 }) }] }];
+  assert.ok(!plan({ getan }).some(x => x.einheit && istHart(x.einheit)));
+});
+test('Intervall-Uhr: Abschnitte, Takt, Vorspringen, auch nach langer Zeit im Hintergrund', async () => {
+  const I = await import('../js/intervall.js'), l = I.abschnitte(uebung('intervalle_4x4'), [240, 240, 240, 240], 180); assert.equal(I.laenge(l), 10 + 4 * 240 + 3 * 180);
+  assert.equal(I.stelle(l, 5).x.art, 'bereit'); assert.deepEqual([I.stelle(l, 15).x.art, I.stelle(l, 15).rest], ['schnell', 235]); const p = I.stelle(l, 255); assert.equal(p.x.art, 'pause'); assert.deepEqual(p.runden, [0]);
+  assert.ok(I.stelle(l, 9999).vorbei); assert.deepEqual(I.stelle(l, 9999).runden, [0, 1, 2, 3]); assert.equal(I.stelle(I.abschnitte(uebung('intervalle_4x4'), [240, 240], 180, { ab: 1 }), 11).x.runde, 1);
+  const k = I.abschnitte(uebung('intervalle_15_15'), [360, 360], 150); assert.equal(k.filter(x => x.art === 'schnell').length, 24); assert.equal(I.laenge(k), 10 + 720 + 150); assert.equal(I.stelle(k, 10 + 16).x.art, 'locker');
+  assert.equal(I.abschnitte(uebung('laufen'), [1500], 0)[1].art, 'locker');
+  const lauf = (w, g) => [{ datum: '2027-03-01', saetze: [{ wdh: w, g }], best: { wdh: w }, wert: w }]; assert.equal(L.naechstes('laufen', [1200, 2400], lauf(1500, 'p')).wdh, 1680); assert.equal(L.naechstes('laufen', [1200, 2400], lauf(2400)).wdh, 2400); assert.equal(L.naechstes('laufen', [1200, 2400], lauf(1500, 'h')).art, 'halten'); assert.equal(L.naechstes('intervalle_4x4', [240, 240], lauf(240, 'l')).text, 'Etwas schneller');
+});
+test('Prioritäten, Position, Gefühl und Belege', async () => {
+  const R = await import('../js/ratgeber.js'), F = await import('../js/profil.js'); assert.deepEqual(R.PRIORITAETEN.map(p => R.rang(R.PRIORITAETEN, { Ausdauer: 'ausdauer', Sprungkraft: 'sprung' }[p.name] ?? 'aussehen')), [0, 1, 2]);
+  const alt = { einheiten: P.BEISPIELPLAN.einheiten.filter(e => !istAusdauer(e)), regeln: {} }, a = R.arbeitenAn({ einheiten: [], plan: alt, heute: HEUTE }); assert.equal(a[0].id, 'ausdauer-dazu');
+  const neu = R.wendeAn(alt, a[0].vorschlag.aenderung); assert.equal(neu.einheiten.length, 5); assert.equal(R.wendeAn(neu, a[0].vorschlag.aenderung), null, 'zweimal geht nicht'); assert.equal(R.wendeAn(alt, [{ op: 'ausdauer', wert: 2 }]).regeln.ausdauer, 2);
+  const s = R.arbeitenAn({ einheiten: [], plan: { ...P.BEISPIELPLAN, regeln: { position: 'sturm' } }, heute: HEUTE }).find(x => x.id === 'position-lauf-sturm'); assert.deepEqual(s.vorschlag.aenderung, [{ op: 'tausch', einheit: 'intervalle', von: 'intervalle_4x4', zu: 'sprints' }]);
+  for (const x of Object.values(F.POSITIONEN)) { assert.ok(ALLE.some(u => u.id === x.lauf)); assert.ok(ALLE.some(u => u.id === x.kraft)); } for (const id of Object.values(F.SICHTBAR)) assert.ok(ALLE.some(u => u.id === id));
+  const e = Array.from({ length: 6 }, (_, i) => ({ id: 'e' + i, datum: '2027-03-0' + (i + 1), uebungen: [{ uebung: 'bankdruecken', saetze: [{ kg: 40 + i * 2.5, wdh: 8, g: 'h' }, { kg: 40, wdh: 8, g: 'h' }, { kg: 40, wdh: 8, g: 'h' }] }] })), b = F.bild(e, '2027-03-08'); assert.equal(b.gefuehl.h, 1); assert.equal(b.stark[0].titel, 'Bankdrücken'); assert.ok(b.schwach.some(x => x.titel === 'Ausdauer'));
+  assert.ok(R.arbeitenAn({ einheiten: e, plan: P.BEISPIELPLAN, heute: '2027-03-08' }).some(x => x.id === 'gefuehl-hart'));
+  assert.ok(!JSON.stringify(R.arbeitenAn({ einheiten: e, plan: P.BEISPIELPLAN, heute: '2027-03-08' })).includes('undefined'));
 });

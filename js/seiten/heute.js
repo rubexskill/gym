@@ -3,8 +3,8 @@ import { $, html, zeige, ICON, PFEIL } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { blatt, menue, meldung } from '../blatt.js';
 import { figur, ring, tagArt, AMPEL } from '../bausteine.js';
-import { uebung, kurzName, bereiche } from '../uebungen.js';
-import { kg, zielText, kuerze, dauer, balance } from '../logik.js';
+import { uebung, kurzName, bereiche, istAusdauer, istHart } from '../uebungen.js';
+import { kg, dauerS, zielText, kuerze, dauer, balance } from '../logik.js';
 import { grund, tagName, istBeine } from '../planer.js';
 import { tipp, stunden } from '../athlytic.js';
 import { TAGE, datumVon, langesDatum, plusTage, kurzZeit, montag, tageBis } from '../zeit.js';
@@ -21,7 +21,7 @@ let gewaehlt = null;
 const tagJetzt = () => (gewaehlt && gewaehlt >= montag(S.heute()) ? gewaehlt : S.heute());
 
 const plusZeichen = { steigern: ICON.auf, halten: ICON.gleich, senken: ICON.ab, neu: ICON.plus, entlastung: ICON.gleich };
-export const ratMarke = (r, u) => html`<span class="marke ${r.art}">${plusZeichen[r.art]}<span>${u.art === 'gewicht' ? `${kg(r.kg)} kg` : u.art === 'zeit' ? `${r.wdh} s` : `${r.wdh}×`}</span></span>`;
+export const ratMarke = (r, u) => html`<span class="marke ${r.art}">${plusZeichen[r.art]}<span>${u.art === 'gewicht' ? `${kg(r.kg)} kg` : u.art === 'zeit' ? (r.wdh >= 90 ? dauerS(Math.round(r.wdh / 60) * 60) : `${r.wdh} s`) : `${r.wdh}×`}</span></span>`;
 
 /** Kam Ruben über die Kachel im Dashboard (?von=dashboard)? Dann gibt es einen Weg zurück. */
 const vonDashboard = (() => { try { if (new URLSearchParams(location.search).get('von') === 'dashboard') sessionStorage.setItem('gym.von', '1'); return !!sessionStorage.getItem('gym.von'); } catch { return false; } })();
@@ -47,11 +47,12 @@ function held(x) {
       <div class="knoepfe"><button class="knopf zweit" data-akt="einheitZeigen" data-id="${g.id}">Ansehen</button></div></div>${figur(g.uebungen[0]?.uebung, 'heldbild')}`);
   }
   if (e) {
-    const u = S.uebungenVon(e, x.datum), warum = grund(x, S.sport);
-    return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2>${e.name}</h2><p class="unter">${u.length} Übungen · ca. ${dauer(u)} Min</p>
-      <p class="chips">${bereiche(e.uebungen.map(y => y.uebung)).map(b => html`<span>${b}</span>`)}</p>
+    const u = S.uebungenVon(e, x.datum), warum = grund(x, S.sport), lauf = istAusdauer(e), form = heute && !l ? tagesTipp(x) : {}, runden = u.reduce((s, y) => s + y.saetze, 0);
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2>${e.name}</h2><p class="unter">${lauf ? (runden > 1 ? `${runden} Runden` : 'Am Stück') : `${u.length} Übungen`} · ca. ${dauer(u, { auf: lauf ? 8 : 6 })} Min</p>
+      <p class="chips">${[...(lauf ? ['Ausdauer', istHart(e) ? 'Schnell' : 'Locker'] : bereiche(e.uebungen.map(y => y.uebung), e.dazu ? 2 : 3)), ...(e.dazu ? ['Ausdauer'] : [])].map(b => html`<span>${b}</span>`)}</p>
       ${warum ? html`<p class="warum">${warum}</p>` : ''}
-      <div class="knoepfe">${l ? html`<button class="knopf gruen" data-akt="weiter">Weiter</button>` : html`<button class="knopf gruen" data-akt="los" data-tag="${x.datum}">${ICON.spielen}Los geht's</button>`}<button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur(e.bild ?? u.find(y => uebung(y.uebung).muster)?.uebung ?? u[0]?.uebung, 'heldbild')}`);
+      <div class="knoepfe">${l ? html`<button class="knopf gruen" data-akt="weiter">Weiter</button>` : html`<button class="knopf gruen" data-akt="los" data-tag="${x.datum}">${ICON.spielen}Los geht's</button>`}<button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div>
+      ${form.locker || form.kuerzer ? html`<button class="textknopf sanfter" data-akt="losSanft" data-tag="${x.datum}">${form.locker ? 'Heute besser: 25 Min locker' : 'Heute besser: kürzer (30 Min)'} ${PFEIL}</button>` : ''}</div>${figur(e.bild ?? u.find(y => uebung(y.uebung).muster)?.uebung ?? u[0]?.uebung, 'heldbild')}`);
   }
   if (sp) return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${sp.zeit ? ` · ${kurzZeit(sp.zeit)} Uhr` : ''}</p><h2>${sp.spiel ? sp.titel : sp.art}</h2><p class="unter">${sp.spiel ? 'Spieltag' : `${sp.min} Min Training`}</p><p class="warum">${grund(x, S.sport)}</p>
       <div class="knoepfe"><button class="knopf zweit" data-akt="sportWarm">Aufwärmen</button><button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur(sp.art === 'Hockey' ? 'seitspruenge' : 'box_jumps', 'heldbild')}`);
@@ -60,8 +61,9 @@ function held(x) {
       <div class="knoepfe"><button class="knopf zweit" data-akt="sportWarm">Etwas dehnen</button><button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur('katze_kuh', 'heldbild')}`);
 }
 
+const tagesTipp = x => tipp(S.lage(), { einheit: x.einheit, sportHeute: x.sport, sportMorgen: S.sport(plusTage(x.datum, 1)), entlastung: S.istEntlastung(x.datum) });
 function form(x) {
-  const l = S.lage(), t = tipp(l, { einheit: x.einheit, sportHeute: x.sport, sportMorgen: S.sport(plusTage(x.datum, 1)), entlastung: S.istEntlastung(x.datum) }), c = S.claudeTipp();
+  const l = S.lage(), t = tagesTipp(x), c = S.claudeTipp();
   const last = l?.reihe.slice(-14) ?? [];
   zeige($('#h-form'), html`<div class="kopfzeile"><h2 class="titel">Tagesform</h2>${l ? html`<small class="neben">${l.frisch ? 'Athlytic' : `Stand ${tagName(l.datum, S.heute()).toLowerCase()}`}</small>` : ''}</div>
     ${l ? html`<button class="formringe" data-akt="formMehr">
@@ -100,14 +102,18 @@ export function zeichne() {
 aktionen.tagWahl = b => { gewaehlt = b.dataset.tag === S.heute() ? null : b.dataset.tag; zeichne(); };
 export const zurueckAufHeute = () => { gewaehlt = null; };
 aktionen.los = b => { const x = S.woche(b.dataset.tag).find(y => y.datum === b.dataset.tag); starte(x.einheit); };
+const kurzStart = (e, t) => starte({ ...e, uebungen: kuerze(S.uebungenVon(e, t)) }, { kurz: true });
+const lockerStart = e => starte({ ...e, name: 'Dauerlauf', uebungen: [{ id: 'laufen', uebung: 'laufen', saetze: 1, wdh: [1500, 1500], pause: 0 }] });
+aktionen.losSanft = b => { const e = S.woche(b.dataset.tag).find(y => y.datum === b.dataset.tag).einheit; if (istAusdauer(e)) lockerStart(e); else kurzStart(e, b.dataset.tag); };
 aktionen.uebungZeigen = b => zeigeUebung(b.dataset.id, { wdh: b.dataset.wdh?.split('-').map(Number) });
 
 /** „Mehr“ an einem Tag: kürzer, andere Einheit, frei, Sport fällt aus. */
 aktionen.tagMenue = b => {
   const t = b.dataset.tag, x = S.woche(t).find(y => y.datum === t), r = b.getBoundingClientRect(), e = x.einheit;
   menue(r.left, r.bottom + 8, tagName(t, S.heute()), [
-    e && { text: 'Kürzer (30 Min)', tu: () => { const k = kuerze(S.uebungenVon(e, t)); starte({ ...e, uebungen: k }, { kurz: true }); } },
-    { text: e ? 'Andere Einheit' : 'Trotzdem Kraft trainieren', tu: () => waehleEinheit(t) },
+    e && !istAusdauer(e) && { text: 'Kürzer (30 Min)', tu: () => kurzStart(e, t) },
+    e && istAusdauer(e) && istHart(e) && { text: 'Lieber locker laufen', tu: () => lockerStart(e) },
+    { text: e ? 'Andere Einheit' : 'Trotzdem trainieren', tu: () => waehleEinheit(t) },
     e && { text: 'Heute frei machen'.replace('Heute', tagName(t, S.heute())), tu: () => { S.legeTag(t, 'frei'); meldung('Der Plan rückt zurecht', { text: 'Rückgängig', tu: () => S.legeTag(t, null) }); } },
     x.fest && { text: 'Wieder automatisch planen', tu: () => S.legeTag(t, null) },
     x.sport.length && { text: `${x.sport[0].spiel ? 'Spiel' : x.sport[0].art} fällt aus`, tu: () => faelltAus(t, x.sport[0]) },
@@ -121,7 +127,7 @@ export function faelltAus(t, s) {
 }
 function waehleEinheit(t) {
   const morgen = S.sport(plusTage(t, 1)).length > 0;
-  const b = blatt({ titel: 'Einheit wählen', abbruch: true, inhalt: html`<div class="gruppe">${S.plan().einheiten.map(e => html`<button class="gzl bildzl" data-id="${e.id}"><span class="uebild">${figur(e.bild ?? e.uebungen[0]?.uebung)}</span><span class="links">${e.name}<small>${morgen && istBeine(e) ? 'Morgen ist Sport – lieber nicht schwer' : bereiche(e.uebungen.map(x => x.uebung)).join(', ')}</small></span>${PFEIL}</button>`)}</div>` });
+  const b = blatt({ titel: 'Einheit wählen', abbruch: true, inhalt: html`<div class="gruppe">${S.plan().einheiten.map(e => html`<button class="gzl bildzl" data-id="${e.id}"><span class="uebild">${figur(e.bild ?? e.uebungen[0]?.uebung)}</span><span class="links">${e.name}<small>${morgen && istBeine(e) ? 'Morgen ist Sport – lieber nicht schwer' : istAusdauer(e) ? e.hinweis ?? 'Ausdauer' : bereiche(e.uebungen.map(x => x.uebung)).join(', ')}</small></span>${PFEIL}</button>`)}</div>` });
   b.el.addEventListener('click', ev => { const z = ev.target.closest('[data-id]'); if (z) { b.zu(); S.legeTag(t, z.dataset.id); } });
 }
 /** Mehr zur Tagesform: Verlauf der Last in Worten. */
