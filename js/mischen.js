@@ -48,10 +48,13 @@ function liste(b, l, f) {
   const karte = x => new Map((x ?? []).map(e => [e.id, e]));
   const [mb, ml, mf] = [karte(b), karte(l), karte(f)];
   const aus = [];
-  // Reihenfolge wie im Repo; was nur hier steht, bleibt hinter seinem bisherigen Vorgänger.
-  const folge = [...mf.keys()];
+  // Reihenfolge wie im Repo; was nur auf der anderen Seite steht, bleibt hinter seinem bisherigen Vorgänger.
+  // Nur hier umsortiert (z. B. Prioritäten): dann gilt die Reihenfolge von hier.
+  const gemeinsam = [...ml.keys()].filter(id => mf.has(id) && mb.has(id)), in_ = m => [...m.keys()].filter(id => gemeinsam.includes(id)).join('\n');
+  const hierSortiert = in_(ml) !== in_(mb) && in_(mf) === in_(mb), [erst, dann] = hierSortiert ? [ml, mf] : [mf, ml];
+  const folge = [...erst.keys()];
   let vor = -1;
-  for (const id of ml.keys()) { const i = folge.indexOf(id); if (i >= 0) vor = i; else folge.splice(++vor, 0, id); }
+  for (const id of dann.keys()) { const i = folge.indexOf(id); if (i >= 0) vor = i; else folge.splice(++vor, 0, id); }
   for (const id of folge) {
     const e = eintrag(mb.get(id), ml.get(id), mf.get(id));
     if (e !== undefined) aus.push(e);

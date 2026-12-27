@@ -12,6 +12,7 @@ import { waehleUebung, zeigeUebung } from '../uebungsblatt.js';
 import { ratListe } from './rat.js';
 import { checkKarte } from '../monatscheck.js';
 import { datumVon, plusTage, montag, kurzesDatum, tageBis, MONATE } from '../zeit.js';
+import { tresor } from '../tresor.js';
 import * as S from '../stand.js';
 
 const messe = z => messungen(z, { tests: S.training().tests, einheiten: S.einheiten() });
@@ -68,7 +69,7 @@ function zielForm(art, id = null) {
       const z = S.speichere('ziele', 'ziele', { id: neueId(), art, titel: w.titel, ...(id && { uebung: id }), ...(a.test && { test: a.test }), einheit: u ? (u.art === 'gewicht' ? 'kg' : u.art === 'zeit' ? 's' : 'Wdh') : w.einheit ?? a.einheit, start: st, ziel: zi, bis: w.bis, seit: S.heute(), ...(a.phasen && { plan: { phasen: a.phasen, quellen: a.quellen, von: 'app' } }) });
       if (st != null && a.test) S.speichere('training', 'tests', { datum: S.heute(), name: a.test, wert: st, einheit: 'cm' });
       if (art === 'sprung' || art === 'frei') S.speichere('inbox', 'eintraege', { text: `Neues Ziel: ${w.titel}. Bitte recherchieren und den Plan dazu schreiben.`, art: 'ziel', ziel: z.id, status: 'neu', erstellt: new Date().toISOString() });
-      meldung(art === 'sprung' || art === 'frei' ? 'Ziel gesetzt. Claude recherchiert dazu' : 'Ziel gesetzt');
+      meldung((art === 'sprung' || art === 'frei') && tresor() ? 'Ziel gesetzt. Claude recherchiert dazu' : 'Ziel gesetzt');
     } });
 }
 aktionen.zielZeigen = b0 => {

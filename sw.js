@@ -3,8 +3,8 @@ const VERSION = 1;
 const CACHE = `gym-v${VERSION}`, BILDER = 'gym-bilder-v1';
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'daten/uebungen.json', 'daten/modell.bin', 'daten/bewegungen.json',
-  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hoehe', 'koerper3d', 'koerperkarte', 'logik', 'mischen', 'monatscheck', 'planer', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
+  'bilder/koerper.webp', 'daten/uebungen.json', 'daten/modell.bin', 'daten/bewegungen.json',
+  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hoehe', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
 ];
 const kopie = (c, l) => c.addAll(l.map(d => new Request(d, { cache: 'reload' })));
 
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   const schluessel = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith((async () => {
-    const c = await caches.open(u.pathname.includes('/bilder/') ? BILDER : CACHE), da = await c.match(schluessel, { ignoreSearch: true });
+    const c = await caches.open(u.pathname.includes('/bilder/uebungen/') ? BILDER : CACHE), da = await c.match(schluessel, { ignoreSearch: true });
     if (da) return da;
     const a = await fetch(e.request);
     if (a.ok) c.put(schluessel, a.clone()).catch(() => {});

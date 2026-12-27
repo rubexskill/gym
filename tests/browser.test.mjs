@@ -1,0 +1,173 @@
+// Die App im echten Browser: iPhone und iPad, ohne Netz, mit nachgebautem GitHub, gebremst. Nur erfundene Daten.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { server, seite, starteBrowser, FalschesGitHub } from './hilfen.mjs';
+import { alles, training, trainer, dash, ZEIT, TAG, plus } from './platzhalter.mjs';
+import { leiteGym, leiteGesundheit, verschluessle, entschluessle } from '../js/krypto.js';
+
+const IPHONE = { groesse: [393, 852], touch: true, rand: { top: 59, bottom: 34, left: 0, right: 0 } }, KLEIN = { ...IPHONE, groesse: [375, 667], rand: { top: 20, bottom: 0, left: 0, right: 0 } }, IPAD = { groesse: [1180, 820], touch: true, rand: { top: 24, bottom: 20, left: 0, right: 0 } }, HOCH = { ...IPAD, groesse: [820, 1180] }, PRO = { ...IPAD, groesse: [1366, 1024] };
+const PW = 'nur-ein-test-passwort', GPW = 'anderes-test-passwort', REPO = 'rubexskill/zentrale';
+let web, b;
+test.before(async () => { [web, b] = await Promise.all([server(), starteBrowser()]); });
+test.after(async () => { await b.close(); web.zu(); });
+
+const w = async (s, ms = 500, echt = 60) => { await s.clock.runFor(ms); await s.waitForTimeout(echt); };
+const k = async (s, sel, ms = 500) => { assert.ok(await s.evaluate(x => { const e = [...document.querySelectorAll(x)].filter(y => y.getClientRects().length).at(-1); e?.click(); return !!e; }, sel), 'nicht da: ' + sel); await w(s, ms); };
+const text = (s, sel) => s.evaluate(x => [...document.querySelectorAll(x)].filter(y => y.getClientRects().length).map(y => y.textContent).join(' | '), sel);
+const setze = (s, sel, v) => s.evaluate(([q, v]) => { const e = [...document.querySelectorAll(q)].at(-1); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, v]);
+const daten = (s, n) => s.evaluate(n => JSON.parse(localStorage.getItem('gym.daten.' + n)), n);
+const auf = async (g = IPHONE, mehr = {}) => { const a = alles(), s = await seite(b, web.url, { ...g, zeit: ZEIT, blur: false, ...a, ...mehr, geraet: { ...a.geraet, kein3d: true, ...mehr.geraet } }); await w(s, 400); return s; };
+const zu = async s => { assert.deepEqual(s.fehler, []); await s.context().close(); };
+const bis = async (s, f, was) => { for (let i = 0; i < 60; i++) { if (await f()) return; await w(s, 700, 80); } assert.fail('kam nicht: ' + was); };
+const par = { concurrency: 3 };
+/** Untertests nebeneinander laufen lassen und alle abwarten. */
+const gruppe = (name, f) => test(name, par, async t => { const l = []; await f({ test: (n, g) => l.push(t.test(n, { timeout: 60e3 }, g)) }); await Promise.all(l); });
+
+gruppe('Oberfläche', async t => {
+  for (const [name, g] of Object.entries({ iPhone: IPHONE, 'iPhone SE': KLEIN, iPad: IPAD, 'iPad hoch': HOCH, 'iPad Pro': PRO })) for (const voll of [true, false])
+    t.test(`${name}${voll ? '' : ', ganz leer'}: alle Seiten ohne Fehler, nichts ragt heraus, Knöpfe groß genug`, async () => {
+      const s = voll ? await auf(g) : await seite(b, web.url, { ...g, zeit: ZEIT, blur: false });
+      for (const x of ['heute', 'plan', 'fortschritt', 'trainer']) {
+        await k(s, `#leiste [data-wert=${x}]`);
+        const p = await s.evaluate(id => {
+          const el = document.getElementById(id), aus = [];
+          if (el.scrollWidth > el.clientWidth + 1) aus.push(`${id} ist zu breit: ${el.scrollWidth} > ${el.clientWidth}`);
+          for (const e of document.querySelectorAll(`#${id} *, #leiste *`)) {
+            const r = e.getBoundingClientRect(); if (!r.width || e.closest('svg,canvas,.held,.filter,.fig')) continue;
+            if (r.right > innerWidth + 1 || r.left < -1) aus.push(`ragt heraus: ${e.className || e.tagName} ${Math.round(r.left)}–${Math.round(r.right)}`);
+            if (e.matches('button,a') && !e.closest('.reiter') && (r.height < 43.5)) aus.push(`zu klein: ${e.textContent.trim().slice(0, 20)} ${Math.round(r.height)}`);
+          }
+          return [...new Set(aus)];
+        }, x);
+        assert.deepEqual(p, [], `${name} ${x}`);
+      }
+      await zu(s);
+    });
+});
+
+gruppe('Training', async t => {
+  t.test('ganzer Ablauf: Aufwärmen, Sätze, leicht/hart, Timer, Neuladen, Abschluss', async () => {
+    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '.aufzl .auftext', 100); await k(s, '[data-akt=ehAufEnde]');
+    while (/Aufwärmsatz/.test(await text(s, '.eh-fuss'))) { await k(s, '[data-akt=ehSatzFertig]', 50); await k(s, '[data-akt=ehPauseWeg]', 50); }
+    await k(s, '[data-feld=kg][data-akt=ehPlus]', 50); await k(s, '[data-feld=wdh][data-akt=ehMinus]', 50);
+    const l0 = JSON.parse(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft'))), n0 = l0.uebungen[0].saetze.filter(x => !x.art);
+    assert.ok(n0.every(x => x.kg === n0[0].kg), 'folgende Sätze ziehen mit');
+    await k(s, '[data-akt=ehSatzFertig]', 100);
+    assert.match(await text(s, '.pausenzahl'), /2:(30|29)/); await k(s, '[data-akt=ehPlus30]', 100); assert.match(await text(s, '.pausenzahl'), /[23]:(00|59)/);
+    await k(s, '.wie [data-g=h]', 100); assert.equal(await s.getAttribute('.wie [data-g=h]', 'aria-pressed'), 'true');
+    // App weg und wieder da: genau hier geht es weiter
+    await s.reload(); await w(s, 600, 200); assert.ok(await s.isVisible('.eh .pausenzahl')); assert.match(await text(s, '.eh-name h2'), /Bankdrücken/);
+    await w(s, 185e3); assert.match(await text(s, '.eh-fuss'), /Weiter mit Satz 2/);
+    await k(s, '[data-akt=ehPauseWeg]'); await k(s, '[data-akt=ehSatzFertig]', 100);
+    await k(s, '[data-akt=ehKlein]'); await bis(s, () => s.isVisible('.laeuft'), 'Training läuft'); await k(s, '[data-akt=weiter]');
+    await k(s, '[data-akt=ehMenue]', 400); await s.evaluate(() => [...document.querySelectorAll('.menue button')].find(x => x.textContent === 'Training beenden').click()); await w(s, 400); await k(s, '.menue [data-i="0"]'); await w(s, 600);
+    assert.match(await text(s, '.blatt.ergebnis'), /Nächstes Mal/);
+    const e = (await daten(s, 'training')).einheiten.at(-1); assert.equal(e.datum, TAG); assert.equal(e.uebungen[0].saetze.filter(x => !x.art).length, 2); assert.equal(e.uebungen[0].saetze.find(x => !x.art).g, 'h');
+    await k(s, '.blatt [data-zu]'); assert.match(await text(s, '#h-held'), /geschafft/i); await zu(s);
+  });
+  t.test('Supersatz wechselt ab, Pause erst nach der Runde', async () => {
+    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '.eh-balken [data-i="2"]'); assert.match(await text(s, '.eh-super'), /Seitheben/);
+    await k(s, '[data-akt=ehSatzFertig]', 100); assert.match(await text(s, '.eh-name h2'), /Seitheben/); assert.equal(await s.locator('.pausenzahl').count(), 0);
+    await k(s, '[data-akt=ehSatzFertig]', 100); assert.match(await text(s, '.eh-name h2'), /Fliegende/); assert.ok(await s.isVisible('.pausenzahl')); await zu(s);
+  });
+  t.test('Tauschen, Scheiben, Kürzer, Verwerfen mit Rückgängig', async () => {
+    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); await k(s, '[data-akt=ehScheiben]'); assert.ok(await s.isVisible('.hantelbild')); await k(s, '.blatt [data-zu]');
+    await k(s, '[data-akt=ehTausch]'); await s.evaluate(() => document.querySelector('.treffer [data-id]').click()); await w(s, 500); assert.ok(!/^Bankdrücken$/.test(await text(s, '.eh-name h2')));
+    const menue = async t => { await k(s, '[data-akt=ehMenue]', 400); await s.evaluate(t => [...document.querySelectorAll('.menue button')].find(x => x.textContent === t).click(), t); await w(s, 500); };
+    await menue('Kürzer (30 Min)'); const l = JSON.parse(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft'))); assert.ok(l.uebungen.length < 6);
+    await menue('Verwerfen'); assert.equal(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft')), null); await k(s, '#meldung button'); assert.ok(await s.isVisible('.eh')); await zu(s);
+  });
+});
+
+gruppe('Eintragen und Planen', async t => {
+  t.test('Sag’s einfach: Satz, Spiel, Rest an Claude, Rückgängig', async () => {
+    const s = await auf(), vor = (await daten(s, 'training')).einheiten.length; await k(s, '[data-akt=sagsEinfach]');
+    assert.ok(await s.evaluate(() => document.activeElement.matches('.sagfeld')), 'Tastatur geht direkt auf');
+    await setze(s, '.sagfeld', 'Bankdrücken 45 kg × 6, Sonntag Spiel um 11 Uhr und die Schulter zwickt etwas'); await w(s, 100); assert.match(await text(s, '.sagvorschau'), /45 kg × 6.*Spiel.*Geht an Claude/s);
+    await k(s, '[data-los]'); assert.equal((await daten(s, 'training')).einheiten.length, vor + 1); assert.ok((await daten(s, 'plan')).spiele.some(x => x.datum === plus(TAG, 6) && x.zeit === '11:00')); assert.equal((await daten(s, 'inbox')).eintraege[0].text, 'die Schulter zwickt etwas');
+    await k(s, '#meldung button'); assert.equal((await daten(s, 'training')).einheiten.length, vor); assert.equal((await daten(s, 'plan')).spiele.length, 1); assert.equal((await daten(s, 'inbox')).eintraege.length, 0); await zu(s);
+  });
+  t.test('Plan: Spiel verschiebt Beine, Einheit bearbeiten, Prioritäten ziehen', async () => {
+    const s = await auf(); await k(s, '#leiste [data-wert=plan]'); const beine = () => s.evaluate(() => [...document.querySelectorAll('.tagliste')][0].innerText);
+    assert.match(await beine(), /Mi\s+10\.\s+Beine/); await k(s, '[data-akt=spielNeu]'); await setze(s, '.blatt [name=datum]', plus(TAG, 3)); await k(s, '[data-fertig]');
+    assert.ok(!/Mi\s+10\.\s+Beine/.test(await beine()), 'keine schweren Beine am Tag vor dem Spiel');
+    await k(s, '[data-akt=einheitBearbeiten]'); await k(s, '.bauf'); await k(s, '[data-k=saetze][data-r="1"]'); const p = await daten(s, 'plan'); assert.equal(p.beispiel, false); assert.equal(p.einheiten.at(-1).uebungen.at(-1).saetze, 4);
+    await k(s, '.bmehr [data-weg]'); assert.equal((await daten(s, 'plan')).einheiten.at(-1).uebungen.length, 5); await k(s, '#meldung button'); assert.equal((await daten(s, 'plan')).einheiten.at(-1).uebungen.length, 6); await k(s, '.blatt [data-zu]');
+    await s.locator('.prios').scrollIntoViewIfNeeded(); const g = await s.locator('.priozl .griff').first().boundingBox(); await s.mouse.move(g.x + 20, g.y + 20); await s.mouse.down(); await s.mouse.move(g.x + 20, g.y + 60, { steps: 3 }); await s.mouse.move(g.x + 20, g.y + 90, { steps: 3 }); await s.mouse.up(); await w(s, 400);
+    assert.deepEqual((await daten(s, 'ziele')).prioritaeten.map(x => x.id), ['p2', 'p1', 'p3']); await zu(s);
+  });
+  t.test('Ziel mit Prognose, Test eintragen', async () => {
+    const s = await auf(IPAD); await k(s, '#leiste [data-wert=fortschritt]'); await k(s, '[data-akt=zielNeu]'); await k(s, '[data-art=sprung]'); await setze(s, '[name=ziel]', '50'); await k(s, '[data-fertig]');
+    assert.match(await text(s, '.zielkarte'), /Wenn du dranbleibst/); await k(s, '[data-akt=zielZeigen]'); assert.match(await text(s, '.blatt'), /Grundlage.*Quellen/s); await k(s, '[data-test]'); await setze(s, '[name=wert]', '45,5'); await k(s, '[data-fertig]');
+    assert.equal((await daten(s, 'training')).tests.at(-1).wert, 45.5); await zu(s);
+  });
+  t.test('Fremder Text wird nie zu HTML', async () => {
+    const boese = '<img src=x onerror="document.title=1">', s = await auf(IPHONE, { daten: { ...alles().daten, plan: { einheiten: [{ id: 'x', name: boese, uebungen: [{ id: 'plank', uebung: 'plank', saetze: 1, wdh: [30, 60] }, { id: 'weg', uebung: boese, saetze: 1, wdh: [1, 2] }] }] }, trainer: { nachrichten: [{ id: 'a', von: 'trainer', text: boese + '\n- **' + boese + '**', zeit: TAG + 'T10:00:00Z' }] }, vorschlaege: { vorschlaege: [{ id: 'v', titel: boese, text: boese }], tipp: { datum: TAG, text: boese } } } });
+    for (const x of ['plan', 'fortschritt', 'trainer', 'heute']) await k(s, `#leiste [data-wert=${x}]`); assert.equal(await s.locator('img[src=x]').count(), 0); assert.notEqual(await s.title(), '1'); await zu(s);
+  });
+  t.test('Monats-Check: Foto bleibt auf dem Gerät', async () => {
+    const s = await auf(); await k(s, '#leiste [data-wert=fortschritt]'); await k(s, '[data-akt=checkNeu]');
+    await s.setInputFiles('.foto input', new URL('../icons/icon-192.png', import.meta.url).pathname); await bis(s, () => s.evaluate(() => !!document.querySelector('.foto.voll')), 'Foto'); await setze(s, '[name=arm]', '34,5'); await k(s, '[data-los]'); await w(s, 500, 300);
+    assert.match(await text(s, '#fortschritt'), /Vergleichen/); assert.ok(!(await s.evaluate(() => Object.entries(localStorage).filter(([n]) => n.startsWith('gym.daten.')).map(x => x[1]).join())).includes('34.5')); await zu(s);
+  });
+});
+
+gruppe('Abgleich', async t => {
+  const tresor = await leiteGym(PW, REPO), gym = async (n, d) => JSON.stringify(await verschluessle(n, d, {}, tresor)), klar = async (g, n) => entschluessle(n, g.json(n), tresor);
+  t.test('einrichten: ohne Passwort nichts Persönliches, danach alles verschlüsselt', async () => {
+    const g = new FalschesGitHub({ 'dashboard-daten/plan.json': '{"bloecke":[]}' }), s = await auf(IPHONE, { github: g });
+    await k(s, '[data-akt=einstellungen]'); await setze(s, '[name=token]', 'github_pat_test'); await k(s, '[data-token] .blau'); await bis(s, () => g.dateien['gym-daten/ziele.json'], 'Ziele in der Zentrale');
+    await w(s, 1500, 200); assert.ok(!g.dateien['gym-daten/training.json'] && !g.dateien['gym-daten/trainer.json']);
+    await setze(s, '[data-gym] [name=pw]', 'kurz'); await k(s, '[data-gym] .blau'); assert.match(await text(s, '[data-gym] [data-fehler]'), /12 Zeichen/);
+    await setze(s, '[data-gym] [name=pw]', PW); await k(s, '[data-gym] .blau'); await bis(s, () => g.dateien['gym-daten/training.json'] && g.dateien['gym-daten/trainer.json'] && g.dateien['gym-daten/stand.json'], 'Training verschlüsselt');
+    const roh = Object.entries(g.dateien).filter(([n]) => /training|trainer|inbox|athlytic/.test(n)).map(x => x[1]).join(); assert.ok(!/bankdr|Beine|erholung/i.test(roh)); assert.equal((await klar(g, 'training')).einheiten.length, training().einheiten.length); assert.equal(g.json('trainer').offen, 1);
+    assert.ok(!/\bkg\b|"erholung":\s*\d|schlafMin/.test(g.dateien['gym-daten/stand.json'])); await zu(s);
+  });
+  t.test('zweites Gerät, falsches Passwort, beide ändern gleichzeitig', async () => {
+    const g = new FalschesGitHub({ 'gym-daten/training.json': await gym('training', training()), 'gym-daten/ziele.json': JSON.stringify(alles().daten.ziele) });
+    const leer = { daten: {}, geraet: { dash: undefined }, github: g, token: 'github_pat_test' }, s = await auf(IPAD, leer);
+    await k(s, '[data-akt=einstellungen]'); await setze(s, '[data-gym] [name=pw]', 'ganz-falsches-passwort'); await k(s, '[data-gym] .blau'); await bis(s, async () => /anderen Gym-Passwort/.test(await text(s, '[data-gym] [data-fehler]')), 'Fehler');
+    await setze(s, '[data-gym] [name=pw]', PW); await k(s, '[data-gym] .blau'); await bis(s, async () => (await daten(s, 'training'))?.einheiten.length === training().einheiten.length, 'Daten auf dem zweiten Gerät'); await k(s, '.blatt [data-zu]');
+    // Während hier etwas eingetragen wird, schreibt ein anderes Gerät
+    let einmal = true; const extra = training(); extra.einheiten.push({ id: 'fremd', datum: TAG, name: 'Fremd', uebungen: [{ uebung: 'plank', saetze: [{ wdh: 60 }] }] }); const neu = await gym('training', extra); g.vorSchreiben = d => { if (d.endsWith('training.json') && einmal) { einmal = false; g.dateien[d] = neu; } };
+    await k(s, '[data-akt=sagsEinfach]'); await setze(s, '.sagfeld', 'Dips 8 8 7'); await k(s, '[data-los]');
+    await bis(s, async () => { const x = JSON.stringify(await klar(g, 'training')); return x.includes('fremd') && x.includes('"dips"'); }, 'beides zusammengeführt'); await zu(s);
+  });
+  t.test('Athlytic aus dem Dashboard, Dashboard-Dateien bleiben unberührt', async () => {
+    const ges = await leiteGesundheit(GPW, REPO), iv = crypto.getRandomValues(new Uint8Array(12)), key = await crypto.subtle.importKey('raw', Buffer.from(ges, 'base64'), 'AES-GCM', false, ['encrypt']), d = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('gesundheit') }, key, new TextEncoder().encode(JSON.stringify(alles().daten.athlytic)));
+    const g = new FalschesGitHub({ 'dashboard-daten/gesundheit.json': JSON.stringify({ iv: Buffer.from(iv).toString('base64'), daten: Buffer.from(d).toString('base64') }), 'dashboard-daten/einstellungen.json': JSON.stringify(dash.einstellungen) }), s = await auf(IPHONE, { daten: {}, geraet: { dash: undefined, tresor }, github: g, token: 'github_pat_test' });
+    await bis(s, async () => /Hockey/.test(await text(s, '#h-woche')), 'Hockey aus dem Dashboard'); await k(s, '[data-akt=einstellungen]'); await setze(s, '[data-ges] [name=pw]', GPW); await k(s, '[data-ges] .blau'); await bis(s, async () => /Erholung/.test(await text(s, '#h-form')), 'Tagesform');
+    await bis(s, () => g.dateien['gym-daten/athlytic.json'], 'Kopie'); assert.ok(!/erholung/.test(g.dateien['gym-daten/athlytic.json'])); assert.ok(g.schreiben.every(([n]) => n.startsWith('gym-daten/')), 'schreibt nur in gym-daten'); await zu(s);
+  });
+  t.test('Trainer: Frage geht raus, Antwort kommt an und wird als neu gezeigt', async () => {
+    const g = new FalschesGitHub({ 'dashboard-daten/plan.json': '{}' }), s = await auf(IPHONE, { github: g, token: 'github_pat_test', geraet: { dash, tresor }, daten: { ...alles().daten, trainer: { nachrichten: [] } } });
+    await k(s, '#leiste [data-wert=trainer]'); await setze(s, '.schreiben textarea', 'Wie springe ich höher?'); await k(s, '.schreiben .gruen'); assert.match(await text(s, '.wartet'), /spätestens einer Stunde/); await bis(s, () => g.dateien['gym-daten/trainer.json'] && g.json('trainer').offen === 1, 'Frage in der Zentrale');
+    await k(s, '#leiste [data-wert=heute]'); const d = await klar(g, 'trainer'); d.nachrichten = [{ ...d.nachrichten[0], beantwortet: true, geaendert: '2027-03-08T15:40:00Z' }, { id: 'antw', von: 'trainer', text: 'Mit Kraft und Sprüngen.', zeit: '2027-03-08T15:40:00Z', geaendert: '2027-03-08T15:40:00Z' }]; g.dateien['gym-daten/trainer.json'] = await gym('trainer', d);
+    await s.evaluate(() => dispatchEvent(new Event('online'))); await bis(s, () => s.isVisible('#leiste em'), 'Zahl am Reiter'); await k(s, '#leiste [data-wert=trainer]'); assert.match(await text(s, '.chat'), /Mit Kraft und Sprüngen/); await w(s, 300); assert.equal(await s.locator('#leiste em').count(), 0); await zu(s);
+  });
+});
+
+gruppe('Gerät', async t => {
+  t.test('ohne Netz: startet, trainiert, Bilder da', async () => {
+    const eigen = await server(), a = alles(), s = await seite(b, eigen.url, { ...IPHONE, blur: false, ...a, geraet: { ...a.geraet, kein3d: true }, sw: true });
+    await s.evaluate(async () => { const n = async () => (await (await caches.open('gym-bilder-v1')).keys()).length; for (let i = 0; i < 300 && !(navigator.serviceWorker.controller && await n() >= 108); i++) await new Promise(r => setTimeout(r, 100)); if (!navigator.serviceWorker.controller) throw Error('Service Worker steuert nicht'); });
+    eigen.zu(); await s.context().setOffline(true); await s.reload(); await s.waitForSelector('body.bereit');
+    await s.click('#leiste [data-wert=plan]'); assert.ok(await s.evaluate(async () => { const i = document.querySelector('.einheitkarte img'); await i.decode(); return i.naturalWidth > 100; }));
+    await s.evaluate(() => document.querySelector('.einheitkarte').click()); await s.waitForSelector('.blatt'); assert.deepEqual(s.fehler, []); await s.context().close();
+  });
+  t.test('Tastatur verdeckt nichts', async () => {
+    const s = await auf(IPHONE, { vorher: s => s.addInitScript(() => { const v = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1, width: innerWidth }); Object.defineProperty(globalThis, 'visualViewport', { value: v }); globalThis.tastatur = h => { v.height = innerHeight - h; v.dispatchEvent(new Event('resize')); }; }) }), H = 336, grenze = 852 - H;
+    await k(s, '#leiste [data-wert=trainer]'); await s.focus('.schreiben textarea'); await s.evaluate(h => tastatur(h), H); await w(s, 500, 400);
+    const u = await s.evaluate(() => { const r = document.querySelector('.schreiben').getBoundingClientRect(); return [r.top, r.bottom]; }); assert.ok(u[1] <= grenze + 1 && u[1] > grenze - 30, `Eingabe endet bei ${u[1]}, Tastatur ab ${grenze}`);
+    await s.evaluate(() => { document.activeElement.blur(); tastatur(0); }); await w(s, 400);
+    await k(s, '[data-akt=sagsEinfach]'); await s.evaluate(h => tastatur(h), H); await w(s, 600, 700); const r = await s.evaluate(() => { const x = document.querySelector('.blatt').getBoundingClientRect(); return [x.top, x.bottom]; }); assert.ok(r[1] <= grenze + 1 && r[0] >= 0, `Fenster ${r}`); await zu(s);
+  });
+  t.test('3D: Figur bewegt sich, gebremst bleibt das Tippen flott', async () => {
+    const a = alles(), s = await seite(b, web.url, { ...IPHONE, blur: false, ...a, geraet: { ...a.geraet } }); await s.waitForTimeout(1200);
+    await s.evaluate(() => document.querySelector('[data-akt=los]').click()); await s.waitForTimeout(500); await s.evaluate(() => document.querySelector('[data-akt=ehAufEnde]').click()); await s.waitForSelector('.eh-buehne.drei', { timeout: 20e3 });
+    await s.evaluate(() => { document.querySelector('.eh-3d').click(); }); const cdp = await s.context().newCDPSession(s); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const ms = await s.evaluate(async () => { const l = []; for (let i = 0; i < 8; i++) { const b = document.querySelector('[data-akt=ehSatzFertig],[data-akt=ehPauseWeg]'), t = performance.now(); b.click(); document.body.offsetHeight; l.push(performance.now() - t); await new Promise(r => setTimeout(r, 60)); } return l.sort((x, y) => x - y)[4]; });
+    assert.ok(ms < 50, `Tippen kostet ${Math.round(ms)} ms`); assert.deepEqual(s.fehler, []); await s.context().close();
+  });
+  t.test('Links von außen', async () => { const a = alles(), s = await seite(b, web.url + '#plan', { ...IPHONE, zeit: ZEIT, ...a, blur: false }); assert.ok(await s.isVisible('#plan h1')); await zu(s); });
+});

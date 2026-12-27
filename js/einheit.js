@@ -126,8 +126,8 @@ function tick() {
 // ── Anzeige ───────────────────────────────────────────────
 export function oeffne() {
   if (!t) return;
-  if (el.hidden) {
-    el.hidden = false; el.classList.remove('geht');
+  if (el.hidden || el.classList.contains('geht')) {
+    clearTimeout(zuUhr); el.hidden = false; el.classList.remove('geht');
     el.innerHTML = String(html`<div class="eh"><header class="eh-kopf"></header><div class="eh-balken"></div>
       <div class="eh-mitte"><div class="eh-buehne"><div class="eh-bild"></div><canvas class="eh-3d" aria-hidden="true"></canvas><div class="eh-knoepfe"></div></div><div class="eh-inhalt"></div></div><footer class="eh-fuss"></footer></div>`);
     document.body.classList.add('training');
@@ -136,13 +136,14 @@ export function oeffne() {
   }
   zeichne(); figurWechsel(); tick();
 }
+let zuUhr = 0;
 export function schliesse() {
-  if (el.hidden) return;
+  if (el.hidden || el.classList.contains('geht')) return;
   clearInterval(takt); takt = t ? setInterval(tick, 1000) : 0;
   sicht?.weg?.(); sicht = null; sichtFuer = null;
   document.body.classList.remove('training');
   el.classList.add('geht');
-  setTimeout(() => { el.hidden = true; el.classList.remove('geht'); el.innerHTML = ''; }, 260);
+  zuUhr = setTimeout(() => { el.hidden = true; el.classList.remove('geht'); el.innerHTML = ''; }, 260);
   sage();
 }
 /** „Training läuft“ auf der Startseite. */
@@ -349,7 +350,7 @@ export function zeigeEinheit(e, rek = null) {
   const mu = {}; for (const x of e.uebungen) for (const [m, w] of Object.entries(uebung(x.uebung).muskeln)) mu[m] = Math.max(mu[m] ?? 0, w);
   const vol = volumen(e), neu = S.einheiten().filter(x => x.id === e.id).length;
   let a3 = null;
-  const b = blatt({ titel: frisch ? 'Stark!' : e.name, art: 'ergebnis', beimZu: () => a3?.weg(), inhalt: () => html`<div class="endbuehne"><canvas></canvas><div class="endzahlen"><span><b class="ziffern">${e.min ?? '–'}</b><small>Minuten</small></span><span><b class="ziffern">${satzZahl(e)}</b><small>Sätze</small></span><span><b class="ziffern">${vol >= 1000 ? kg(Math.round(vol / 100) / 10) : Math.round(vol)}</b><small>${vol >= 1000 ? 'Tonnen' : 'kg'} bewegt</small></span></div></div>
+  const b = blatt({ titel: frisch ? 'Stark!' : e.name, art: 'ergebnis', beimZu: () => a3?.weg(), inhalt: () => html`<div class="endbuehne"><canvas></canvas><div class="endzahlen"><span><b class="ziffern">${e.min ?? '–'}</b><small>${e.min === 1 ? 'Minute' : 'Minuten'}</small></span><span><b class="ziffern">${satzZahl(e)}</b><small>Sätze</small></span><span><b class="ziffern">${vol >= 1000 ? kg(Math.round(vol / 100) / 10) : Math.round(vol)}</b><small>${vol >= 1000 ? 'Tonnen' : 'kg'} bewegt</small></span></div></div>
     ${rek.length ? html`<div class="rekorde">${rek.map(r => { const u = uebung(r.uebung); return html`<div>${ICON.pokal}<span><b>${u.name}</b><small>Neuer Bestwert: ${satzText(u, r.satz)}, vorher ${satzText(u, r.vorher)}</small></span></div>`; })}</div>` : ''}
     <h3>${frisch ? 'Nächstes Mal' : 'Übungen'}</h3><div class="gruppe">${e.uebungen.map(x => { const u = uebung(x.uebung), a = x.saetze.filter(s => s.art !== 'w'); if (u.gruppe === 'Aufwärmen') return ''; const p = S.einheit(e.einheit)?.uebungen.find(y => y.uebung === x.uebung), r = S.naechstesMal(x.uebung, p?.wdh ?? u.wdh); return html`<button class="gzl bildzl" data-akt="${frisch ? 'uebungZeigen' : 'saetzeAendern'}" data-id="${x.uebung}" data-einheit="${e.id}"><span class="uebild">${figur(x.uebung)}</span><span class="links">${u.name}<small class="ziffern">${a.map(s => satzText(u, s)).join(' · ')}</small>${frisch ? html`<small class="next ${r.art}">${r.text}: ${satzText(u, r)}</small>` : ''}</span></button>`; })}</div>
     ${frisch || !neu ? '' : html`<div class="gruppe"><button class="gzl tat rot" data-weg>Training löschen</button></div>`}` });

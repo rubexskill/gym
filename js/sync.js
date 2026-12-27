@@ -2,7 +2,7 @@
 import { DATEIEN, LEER, hole, holeBasis, istOffen, uebernimm, kopie, pruefe, beiAenderung, geraet, setze } from './speicher.js';
 import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
-import { tresor, gesundheitsTresor, verschluessle, entschluessle, istHuelle } from './tresor.js';
+import { tresor, gesundheitsTresor, verschluessle, entschluessle, istHuelle, aussen } from './tresor.js';
 import { auszug } from './athlytic.js';
 
 /** art: 'aus' | 'laeuft' | 'gut' | 'fehler' | 'offline' */
@@ -27,9 +27,6 @@ async function lies(name, sha) {
 
 /** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Gym-Passwort bleiben sie auf dem Gerät. */
 export const GEHEIM = new Set(['training', 'inbox', 'trainer', 'athlytic']);
-/** Steht offen an der Hülle, damit der Claude-Auftrag ohne Entschlüsseln sieht, ob etwas wartet. Nur eine Zahl. */
-const aussen = (name, d) => (name === 'inbox' ? { offen: d.eintraege.filter(e => e.status === 'neu').length } : name === 'trainer' ? { offen: d.nachrichten.filter(e => e.von === 'ich' && !e.beantwortet).length } : {});
-
 async function gleicheAb(name, shaVonListe) {
   const geheim = GEHEIM.has(name);
   if (geheim && !tresor()) return;

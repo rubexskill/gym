@@ -37,7 +37,7 @@ export function zeichne(el) {
     t.addEventListener('input', () => { hoch(); geraet.setze('chatEntwurf', t.value || null); });
     f.addEventListener('submit', e => { e.preventDefault(); const x = t.value.trim(); if (!x) return; speichere('trainer', 'nachrichten', { von: 'ich', text: x, zeit: new Date().toISOString() }); t.value = ''; geraet.setze('chatEntwurf', null); hoch(); unten(el); });
     // Tastatur: Die Eingabezeile rutscht darüber, der Verlauf bleibt am Ende
-    const vv = globalThis.visualViewport, tast = () => { if (el.hidden) return; const zu = document.activeElement === t ? Math.max(0, Math.round($('#app').offsetHeight - vv.height - vv.offsetTop)) : 0, auf = zu > 120; el.style.setProperty('--tast', auf ? zu + 'px' : '0px'); document.body.classList.toggle('chattast', auf); if (auf) { scrollTo(0, 0); unten(el, false); } };
+    const vv = globalThis.visualViewport, tast = () => { if (el.hidden) return; const zu = document.activeElement === t ? Math.max(0, Math.round($('#app').offsetHeight - vv.height - vv.offsetTop)) : 0, auf = zu > 120; el.style.setProperty('--tast', auf ? Math.max(0, zu - (innerWidth < 700 ? $('#leiste').offsetHeight : 0)) + 'px' : '0px'); document.body.classList.toggle('chattast', auf); if (auf) { scrollTo(0, 0); unten(el, false); } };
     vv?.addEventListener('resize', tast); vv?.addEventListener('scroll', tast); t.addEventListener('blur', () => setTimeout(tast, 50)); t.addEventListener('focus', () => setTimeout(tast, 50));
   }
   const l = nachrichten(), chat = $('.chat', el), war = chat.scrollTop + chat.clientHeight > chat.scrollHeight - 60, letzte = l.at(-1);
