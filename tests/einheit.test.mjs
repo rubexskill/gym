@@ -107,3 +107,9 @@ test('Version: App und Service Worker passen zusammen, jede Datei ist offline da
   for (const f of [...fs.readdirSync('js'), ...fs.readdirSync('js/seiten').map(x => 'seiten/' + x)].filter(x => x.endsWith('.js'))) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f + ' fehlt im Service Worker');
   const { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json')); for (const u of uebungen) for (const i of [0, 1]) assert.ok(fs.existsSync(`bilder/uebungen/${u.id}-${i}.webp`), u.id);
 });
+test('Fürs Hockey: jede Übung hat eine Bewegung, die es gibt, und trainiert dort mindestens einen Muskel', async () => {
+  const fs = await import('node:fs'), H = await import('../js/hockey.js'), bew = JSON.parse(fs.readFileSync('daten/bewegungen.json')).uebungen, { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json'));
+  for (const u of uebungen) { const h = H.fuersHockey(u.id); assert.ok(h, u.id); assert.ok(bew[h.bewegung], h.bewegung); assert.ok(h.gleich.length, `${u.id}: kein gemeinsamer Muskel`); assert.ok(!/undefined|Das brauchst du hier auch/.test(h.satz), `${u.id}: eigener Satz fehlt`); assert.ok(h.satz.length <= 130, `${u.id}: ${h.satz.length}`); }
+  const { schwung } = await import('../js/koerper3d.js'); assert.equal(schwung(0), 0); assert.equal(schwung(.5), 1); assert.ok(Math.abs(schwung(.1 + .3 * .62) - .5) < .01, 'trifft den Ball'); assert.ok(schwung(.999) < .01);
+  const { fuersHockey } = H; assert.equal(fuersHockey('gibtsnicht'), null);
+});

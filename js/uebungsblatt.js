@@ -1,26 +1,32 @@
 // „So geht's“: drehbare 3D-Vorführung, Hinweise, eigener Verlauf. Und die Übungsauswahl.
-import { $, html, ICON, PFEIL, sichererLink } from './hilfe.js';
+import { $, $$, html, roh, ICON, PFEIL, sichererLink } from './hilfe.js';
 import { blatt, meldung, formular } from './blatt.js';
 import { aktionen } from './akt.js';
 import { figur } from './bausteine.js';
 import { uebung, suche, hatBild, MUSKELN, alle } from './uebungen.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
+import { fuersHockey } from './hockey.js';
 import { satzText, kg, trend } from './logik.js';
 import { verlaufDiagramm } from './diagramm.js';
 import { kurzesDatum } from './zeit.js';
 import * as S from './stand.js';
 
-const farben = u => Object.fromEntries(Object.entries(u.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.gruen, wert: 1 } : { farbe: GLUT.gruen2, wert: .8 }]));
+export const farben = u => Object.fromEntries(Object.entries(u.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.gruen, wert: 1 } : { farbe: GLUT.gruen2, wert: .8 }]));
+/** Auf dem Feld: Grün ist, was die Übung trainiert. Blau arbeitet dort außerdem. */
+export const hockeyFarben = h => Object.fromEntries(Object.entries(h.muskeln).map(([m, w]) => [m, h.gleich.includes(m) ? { farbe: GLUT.gruen, wert: 1 } : w === 1 ? { farbe: GLUT.blau, wert: .85 } : { farbe: GLUT.blau2, wert: .8 }]));
 const video = u => (S.plan().videos ?? []).find(v => v.id === u.id)?.link;
 
 export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
-  const u = uebung(id), ziel = wdh ?? u.wdh;
-  let a3 = null;
+  const u = uebung(id), ziel = wdh ?? u.wdh, h = fuersHockey(id);
+  let a3 = null, feld = false;
+  const muskelzeile = () => (feld ? html`<p class="feldsatz"><b>${h.name}</b>${h.satz}</p><p class="legende"><span class="gr">trainierst du hier</span><span class="bl">arbeitet mit</span></p>` : '')
+    + html`<div class="muskelzeile">${feld ? [...h.gleich.map(m => html`<span class="haupt">${MUSKELN[m]}</span>`), ...Object.keys(h.muskeln).filter(m => h.muskeln[m] === 1 && !h.gleich.includes(m)).map(m => html`<span class="feld">${MUSKELN[m]}</span>`)] : Object.entries(u.muskeln).sort((x, y) => y[1] - x[1]).map(([m, w]) => html`<span class="${w === 1 ? 'haupt' : ''}">${MUSKELN[m]}</span>`)}</div>`;
   const v = () => S.verlaufVon(id);
   const b = blatt({
     titel: u.name, art: 'uebungsblatt', dateien: ['training', 'plan'], beimZu: () => a3?.weg(),
     inhalt: html`<div class="vorfuehrung"><div class="vbild">${figur(id)}</div>${hatBild(id) ? html`<canvas></canvas><button class="rund glas vspiel" data-spiel aria-label="Abspielen oder anhalten">${ICON.halt}</button><small class="vtipp">Mit dem Finger drehen</small>` : ''}</div>
-      <div class="muskelzeile">${Object.entries(u.muskeln).sort((x, y) => y[1] - x[1]).map(([m, w]) => html`<span class="${w === 1 ? 'haupt' : ''}">${MUSKELN[m]}</span>`)}</div>
+      ${h ? html`<div class="reiter feldwahl" role="group"><button data-feld="" aria-pressed="true">Übung</button><button data-feld="1" aria-pressed="false">${ICON.hockey}Fürs Hockey</button></div>` : ''}
+      <div data-muskeln>${roh(muskelzeile())}</div>
       ${u.so.length ? html`<ol class="so">${u.so.map(s => html`<li>${s}</li>`)}</ol>` : ''}
       ${u.fehler ? html`<p class="fehler"><b>Häufiger Fehler</b>${u.fehler}</p>` : ''}
       <div data-verlauf></div>
@@ -37,11 +43,18 @@ export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
       ${l.length > 1 && u.art === 'gewicht' ? html`<p class="hinweis">Die Linie zeigt, was du geschätzt einmal schaffen würdest.</p>` : ''}
       ${l.length ? html`<div class="gruppe letzte">${[...l].reverse().slice(0, 5).map(x => html`<div class="gzl"><span class="links ziffern">${x.saetze.map(s => satzText(u, s)).join(' · ')}</span><small>${kurzesDatum(x.datum)}</small></div>`)}</div>` : ''}`);
   }
+  const spielKnopf = () => { const k = $('[data-spiel]', b.el); if (k && a3) k.innerHTML = String(a3.laeuft ? ICON.halt : ICON.spielen); };
   b.el.addEventListener('click', e => {
-    if (e.target.closest('[data-spiel]') && a3) { a3.laufe(!a3.laeuft); e.target.closest('[data-spiel]').innerHTML = String(a3.laeuft ? ICON.halt : ICON.spielen); }
+    const f = e.target.closest('[data-feld]');
+    if (f && !!f.dataset.feld !== feld) {
+      feld = !feld; for (const k of $$('[data-feld]', b.el)) k.setAttribute('aria-pressed', String(!!k.dataset.feld === feld));
+      $('[data-muskeln]', b.el).innerHTML = String(muskelzeile()); $('.vtipp', b.el)?.remove();
+      if (a3) { a3.uebung(feld ? h.bewegung : id); a3.muskeln(feld ? hockeyFarben(h) : farben(u)); a3.laufe(true); spielKnopf(); }
+    }
+    if (e.target.closest('[data-spiel]') && a3) { a3.laufe(!a3.laeuft); spielKnopf(); }
     if (e.target.closest('[data-video]')) formular({ titel: 'Video-Link', felder: [{ name: 'link', text: 'https://…' }], werte: { link: video(u) ?? '' }, speichern: w => { if (w.link && !/^https:\/\//.test(w.link)) return 'Der Link muss mit https:// anfangen.'; const l = (S.plan().videos ?? []).filter(x => x.id !== u.id); S.setzePlan({ videos: w.link ? [...l, { id: u.id, link: w.link }] : l }, false); b.zu(); zeigeUebung(id, { wdh }); } });
   });
-  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: id, muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
+  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: id, muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); if (feld) { a3.uebung(h.bewegung); a3.muskeln(hockeyFarben(h), true); } setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
   if (teil === 'verlauf') setTimeout(() => $('[data-verlauf]', b.el)?.scrollIntoView({ block: 'start' }), 60);
   return b;
 }

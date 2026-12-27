@@ -8,7 +8,8 @@ import { figur, ring } from './bausteine.js';
 import { uebung, hatBild } from './uebungen.js';
 import { kg, satzText, zielText, aufwaermen, aufwaermSaetze, anpassen, scheiben, rekorde, volumen, kuerze, satzZahl, rundeGewicht } from './logik.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
-import { zeigeUebung, waehleUebung } from './uebungsblatt.js';
+import { zeigeUebung, waehleUebung, farben, hockeyFarben } from './uebungsblatt.js';
+import { fuersHockey } from './hockey.js';
 import { tag } from './zeit.js';
 import * as S from './stand.js';
 
@@ -167,11 +168,12 @@ function zeichne() {
     zeige($('.eh-knoepfe', el), ''); zeige($('.eh-inhalt', el), html`<div class="eh-frei"><h2>Freies Training</h2><p>Nimm eine Übung dazu und leg los.</p><button class="knopf gruen" data-akt="ehDazu">${ICON.plus}Übung wählen</button></div>`);
     zeige($('.eh-fuss', el), ''); tick(); return;
   }
-  const u = uebung(x.uebung), n = offenIn(x), s = x.saetze[n], g = partner(t.ort);
+  const u = uebung(x.uebung), n = offenIn(x), s = x.saetze[n], g = partner(t.ort), h = fuersHockey(x.uebung);
+  if (feldFuer !== x.uebung) { feld = false; feldFuer = x.uebung; }
   let nr = 0;
-  zeige($('.eh-knoepfe', el), html`<button data-akt="ehSo"><span>${ICON.frage}</span>So geht's</button><button data-akt="ehTausch"><span>${ICON.tausch}</span>Tauschen</button>`);
+  zeige($('.eh-knoepfe', el), html`<button data-akt="ehSo"><span>${ICON.frage}</span>So geht's</button><button data-akt="ehTausch"><span>${ICON.tausch}</span>Tauschen</button>${h ? html`<button class="feldknopf" data-akt="ehFeld" aria-pressed="${feld ? 'true' : 'false'}"><span>${ICON.hockey}</span>Hockey</button>` : ''}`);
   zeige($('.eh-inhalt', el), html`<div class="eh-name">${g.length > 1 ? html`<p class="eh-super">Supersatz mit ${g.filter(i => i !== t.ort).map(i => uebung(t.uebungen[i].uebung).name).join(', ')}</p>` : ''}<h2>${u.name}</h2><p class="unter">${x.saetze.filter(y => y.art !== 'w').length} × ${zielText(u, x.wdh)}${u.einseitig ? ' je Seite' : ''}</p>
-      <p class="eh-rat ${x.rat.art}"><b>${x.rat.text}</b> ${x.rat.grund}</p></div>
+      ${feld && h ? html`<p class="eh-rat feld"><b>${h.name}</b> ${h.satz}</p><p class="legende"><span class="gr">trainierst du hier</span><span class="bl">arbeitet mit</span></p>` : html`<p class="eh-rat ${x.rat.art}"><b>${x.rat.text}</b> ${x.rat.grund}</p>`}</div>
     <div class="saetze">${x.saetze.map((y, i) => { const w = y.art === 'w', nrt = w ? 'W' : ++nr, l = w ? null : x.letzte[nr - 1]; return html`<button class="satz ${y.fertig ? 'fertig' : i === n ? 'dran' : ''} ${w ? 'warm' : ''}" data-akt="ehSatz" data-i="${i}"><span class="nr">${nrt}</span><span class="wert ziffern">${satzText(u, y)}</span><small class="ziffern">${y.fertig ? { l: 'leicht', p: 'passt', h: 'hart' }[y.g] ?? '' : w ? 'Aufwärmen' : l ? `zuletzt ${satzText(u, l)}` : ''}</small><span class="kreis">${ICON.haken}</span></button>`; })}
       <button class="satz neu" data-akt="ehSatzDazu">${ICON.plus}<span>Satz dazu</span></button></div>
     ${x.notiz ? html`<p class="hinweis">Notiz: ${x.notiz}</p>` : ''}`);
@@ -205,24 +207,25 @@ function zeichneAuf() {
 }
 
 // ── Figur: erst das Bild, dann das 3D-Modell an derselben Stelle ──
-let sicht = null, sichtFuer = null, sichtLaedt = false, ruhe = 0;
-const leuchten = u => Object.fromEntries(Object.entries(u.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.gruen, wert: 1 } : { farbe: GLUT.gruen2, wert: .8 }]));
+let sicht = null, sichtFuer = null, sichtLaedt = false, ruhe = 0, feld = false, feldFuer = null;
+/** Was das Modell gerade zeigt: die Übung oder die passende Bewegung auf dem Feld. */
+const zeigt = id => { const h = feld && fuersHockey(id); return h ? { id: h.bewegung, muskeln: hockeyFarben(h) } : { id, muskeln: farben(uebung(id)) }; };
 async function figurWechsel() {
-  const x = !t || t.ort < 0 ? null : da(), id = x?.uebung ?? null, buehne = $('.eh-buehne', el);
-  if (!buehne || id === sichtFuer) return;
-  sichtFuer = id;
-  buehne.classList.remove('drei');
-  zeige($('.eh-bild', el), id ? figur(id) : '');
+  const x = !t || t.ort < 0 ? null : da(), id = x?.uebung ?? null, was = id && (feld ? 'feld/' : '') + id, buehne = $('.eh-buehne', el);
+  if (!buehne || was === sichtFuer) return;
+  const nurFeld = !!sicht && sichtFuer?.replace('feld/', '') === id;     // gleiche Übung, nur umgeschaltet: ohne Umweg über das Bild
+  sichtFuer = was;
+  if (!nurFeld) { buehne.classList.remove('drei'); zeige($('.eh-bild', el), id ? figur(id) : ''); }
   if (!id || !hatBild(id) || !kann3d() || geraet.hole('kein3d')) return;
   if (sichtLaedt) return;
   try {
-    const c = $('.eh-3d', el), neu = !sicht;
-    if (neu) { sichtLaedt = true; const a = await ansicht(c, { uebung: id, muskeln: leuchten(uebung(id)), bewegt: false }); sichtLaedt = false; if (!c.isConnected) { a.weg(); return; } sicht = a; }
-    if (sichtFuer !== id) { const s = sichtFuer; sichtFuer = null; if (s) figurWechsel(); return; }
-    if (!neu) { sicht.uebung(id); sicht.muskeln(leuchten(uebung(id)), true); }
+    const c = $('.eh-3d', el), neu = !sicht, z = zeigt(id);
+    if (neu) { sichtLaedt = true; const a = await ansicht(c, { uebung: z.id, muskeln: z.muskeln, bewegt: false }); sichtLaedt = false; if (!c.isConnected) { a.weg(); return; } sicht = a; }
+    if (sichtFuer !== was) { const s = sichtFuer; sichtFuer = null; if (s) figurWechsel(); return; }
+    if (!neu) { sicht.uebung(z.id); sicht.muskeln(z.muskeln, true); }
     clearTimeout(ruhe);
     // Kurz das Standbild wirken lassen, dann drei Wiederholungen vormachen
-    ruhe = setTimeout(() => { if (sichtFuer !== id || !sicht) return; buehne.classList.add('drei'); sicht.laufe(true); ruhe = setTimeout(() => sicht?.laufe(false), 12e3); }, 450);
+    ruhe = setTimeout(() => { if (sichtFuer !== was || !sicht) return; buehne.classList.add('drei'); sicht.laufe(true); ruhe = setTimeout(() => sicht?.laufe(false), 12e3); }, nurFeld ? 0 : 450);
   } catch { sichtLaedt = false; }
 }
 el.addEventListener('click', e => { if (e.target.closest('.eh-3d') && sicht) { clearTimeout(ruhe); sicht.laufe(!sicht.laeuft); } });
@@ -239,6 +242,7 @@ Object.assign(aktionen, {
   ehNaechste: () => { t.ort = weiter(t.ort, {}).ort; sichere(); zeichne(); figurWechsel(); },
   ehAuf: b => { const a = t.auf[b.dataset.i]; a.fertig = !a.fertig; vibriere(8); sichere(); zeichne(); },
   ehAufEnde: () => { if (t.nurAuf) return verwirf(); t.ort = Math.max(0, t.uebungen.findIndex(x => offenIn(x) >= 0)); sichere(); zeichne(); figurWechsel(); },
+  ehFeld: () => { feld = !feld; vibriere(8); zeichne(); $('.eh-inhalt', el).scrollTop = 0; figurWechsel(); },
   ehSo: () => zeigeUebung(da().uebung, { wdh: da().wdh }),
   ehSatzDazu: () => { const x = da(), l = x.saetze.filter(s => s.art !== 'w').at(-1) ?? { kg: x.rat.kg, wdh: x.rat.wdh }; x.saetze.push({ kg: l.kg, wdh: l.wdh }); t.pause = t.pause?.fertig ? null : t.pause; sichere(); zeichne(); },
   ehSatz: b => satzBlatt(Number(b.dataset.i)),

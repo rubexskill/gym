@@ -136,8 +136,18 @@ function kasten(g, k) {
 }
 const STOFF = { stahl: [[.55, .56, .60], 60, 1], scheibe: [[.026, .027, .032], 22, 0], scheibenring: [[.075, .077, .085], 24, 0], polster: [[.036, .037, .044], 16, 0], gestell: [[.11, .113, .125], 28, .4], seil: [[.09, .09, .10], 14, 0], griff: [[.04, .04, .045], 14, 0], holz: [[.17, .125, .085], 14, 0], ball: [[.05, .051, .06], 14, 0], matte: [[.042, .047, .062], 6, 0], band: [[.62, .22, .04], 14, 0], schlaeger: [[.46, .48, .53], 40, 0], schlaegergriff: [[.03, .17, .50], 16, 0], hockeyball: [[.72, .72, .70], 40, 0] };
 
+/** Schwung statt Hin und Her: ausholen (0), beschleunigen, treffen (.5), ausschwingen (1), kurz stehen, langsam zurück. */
+export function schwung(x) {
+  if (x < .1) return 0;
+  if (x < .4) { const p = (x - .1) / .3; return p < .62 ? .5 * (p / .62) ** 2.2 : .5 + .5 * (1 - (1 - (p - .62) / .38) ** 1.4); }
+  if (x < .62) return 1;
+  const p = (x - .62) / .38; return 1 - p * p * (3 - 2 * p);
+}
+/** Der getroffene Ball ist weg, solange der Schläger zurückgeht. */
+const ballDa = x => (x < .56 ? 1 : x < .62 ? (.62 - x) / .06 : x < .92 ? 0 : (x - .92) / .08);
+
 /** Farben für die Muskeln, in linearen Werten. */
-export const GLUT = { gruen: [.030, .82, .16], gruen2: [.022, .27, .085], orange: [1.0, .36, .03], blau: [.05, .38, 1.0], rot: [1.0, .13, .08] };
+export const GLUT = { gruen: [.030, .82, .16], gruen2: [.022, .27, .085], orange: [1.0, .36, .03], blau: [.05, .38, 1.0], blau2: [.03, .16, .46], rot: [1.0, .13, .08] };
 
 /**
  * Eine 3D-Ansicht in einem Canvas.
@@ -150,7 +160,7 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
   if (!g) throw new Error('kein WebGL');
   let koerper, geraet, boden, vao, ebene, schatten, treffer, formen = [], wegGL = false;
   const K = new Float32Array(KNOCHEN * 12);
-  let b = null, start = performance.now(), anhalten = !bewegt, u = 0, drehung = 0, tempo = 0, kipp = 0, id = 0, wahl = -1, wahlStaerke = 0, letztes = 0, soll = null, aktiv = true;
+  let b = null, start = performance.now(), anhalten = !bewegt, u = 0, phase = 0, ball = 1, drehung = 0, tempo = 0, kipp = 0, id = 0, wahl = -1, wahlStaerke = 0, letztes = 0, soll = null, aktiv = true;
   const glut = new Float32Array(GRUPPEN * 4), glutZiel = new Float32Array(GRUPPEN * 4);
   const kamera = { az: 0, hoch: .06, mitte: [0, 0, mitteZ], groesse: hoehe };
 
@@ -198,7 +208,7 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
       return new Float32Array([...sx, 0, ...sy, 0, ...z.map(v => v * s), 0, (a[0] + e[0]) / 2, (a[1] + e[1]) / 2, (a[2] + e[2]) / 2, 1]);
     }
     const mi = zwischen(f[3], 3, i, t);
-    if (f[0] === 'k') return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...mi, 1]);
+    if (f[0] === 'k') { const s = f[1] === 'hockeyball' ? Math.max(.001, ball) : 1; return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ...mi, 1]); }
     const [a, c, d] = quatM(norm(zwischen(f[4], 4, i, t)));
     return new Float32Array([...a, 0, ...c, 0, ...d, 0, ...mi, 1]);
   }
@@ -252,7 +262,7 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     if (soll != null) { const w = Math.atan2(Math.sin(soll - drehung), Math.cos(soll - drehung)); if (Math.abs(w) < .004) { drehung = soll; soll = null; } else { drehung += w * (1 - Math.exp(-dt * 7)); weiter = true; } }
     for (let i = 0; i < glut.length; i++) { const w = glutZiel[i] - glut[i]; if (Math.abs(w) > .003) { glut[i] += w * (1 - Math.exp(-dt * 8)); weiter = true; } else glut[i] = glutZiel[i]; }
     const wz = wahl >= 0 ? 1 : 0; if (Math.abs(wz - wahlStaerke) > .01) { wahlStaerke += (wz - wahlStaerke) * (1 - Math.exp(-dt * 10)); weiter = true; } else wahlStaerke = wz;
-    if (!anhalten && b) { const x = ((zeit - start) / 1000 / b.dauer) % 1, w = .5 - .5 * Math.cos(2 * Math.PI * x); u = w; puls = w; weiter = true; }
+    if (!anhalten && b) { phase = (Math.max(0, zeit - start) / 1000 / b.dauer) % 1; const s = b.ablauf === 'schwung'; u = s ? schwung(phase) : .5 - .5 * Math.cos(2 * Math.PI * phase); ball = s ? ballDa(phase) : 1; puls = u; weiter = true; }
     const f = Math.min(m.bilder - 1.0001, u * (m.bilder - 1)), i = jetztI = Math.floor(f), t = jetztT = f - i;
     stelle(i, t);
     const k = kameraMatrix(canvas.width / canvas.height), c = kamera.mitte, w = Math.max(1.1, kamera.groesse * .72);
@@ -289,9 +299,9 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     uebung(n) {
       b = bewegung(m, n ?? 'stand') ?? bewegung(m, 'hampelmann');
       if (n && m.uebungen[n]) Object.assign(kamera, { breite: 0, az: b.az * Math.PI / 180, hoch: b.hoch * Math.PI / 180, mitte: b.mitte, groesse: b.groesse }); else { kamera.breite = 1.12; kamera.az = (az ?? 24) * Math.PI / 180; }
-      drehung = 0; tempo = 0; kipp = 0; start = performance.now(); u = 0; baueGeraete(); nochmal();
+      drehung = 0; tempo = 0; kipp = 0; start = performance.now(); u = 0; phase = 0; ball = 1; baueGeraete(); nochmal();
     },
-    laufe(an) { anhalten = !an; if (an) start = performance.now() - (Math.acos(1 - 2 * u) / (2 * Math.PI)) * b.dauer * 1000; nochmal(); },
+    laufe(an) { anhalten = !an; if (an) start = performance.now() - phase * b.dauer * 1000; nochmal(); },
     get laeuft() { return !anhalten; },
     drehe(grad) { soll = grad * Math.PI / 180 - kamera.az; tempo = 0; nochmal(); },
     waehle(n) { wahl = n ? m.gruppen.indexOf(n) : -1; nochmal(); },
