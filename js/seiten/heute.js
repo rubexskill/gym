@@ -3,7 +3,7 @@ import { $, html, zeige, ICON, PFEIL } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { blatt, menue, meldung } from '../blatt.js';
 import { figur, ring, tagArt, AMPEL } from '../bausteine.js';
-import { uebung, bereiche } from '../uebungen.js';
+import { uebung, kurzName, bereiche } from '../uebungen.js';
 import { kg, zielText, kuerze, dauer, balance } from '../logik.js';
 import { grund, tagName, istBeine } from '../planer.js';
 import { tipp, stunden } from '../athlytic.js';
@@ -79,7 +79,7 @@ function liste(x) {
   if (el.hidden) return zeige(el, '');
   const u = S.uebungenVon(e, x.datum);
   zeige(el, html`<div class="kopfzeile"><h2 class="titel">Übungen</h2><button class="textknopf gross" data-akt="einheitBearbeiten" data-id="${e.id}">Bearbeiten</button></div>
-    <div class="ueliste">${u.map((y, i) => { const v = uebung(y.uebung), r = S.naechstesMal(y.uebung, y.wdh); return html`<button class="uezeile" data-akt="uebungZeigen" data-id="${y.uebung}" data-wdh="${y.wdh.join('-')}"><span class="uebild">${figur(y.uebung)}</span><span class="uetext"><b class="eine">${v.name}</b><small>${y.saetze} × ${zielText(v, y.wdh)}${y.super ? html` · <em>Supersatz</em>` : ''}</small></span>${ratMarke(r, v)}</button>`; })}</div>`);
+    <div class="ueliste">${u.map((y, i) => { const v = uebung(y.uebung), r = S.naechstesMal(y.uebung, y.wdh); return html`<button class="uezeile" data-akt="uebungZeigen" data-id="${y.uebung}" data-wdh="${y.wdh.join('-')}"><span class="uebild">${figur(y.uebung)}</span><span class="uetext"><b class="name">${kurzName(y.uebung)}</b><small>${y.saetze} × ${y.super ? html`${zielText(v, y.wdh).replace(' Wdh', '')} · <em>Supersatz</em>` : zielText(v, y.wdh)}</small></span>${ratMarke(r, v)}</button>`; })}</div>`);
 }
 
 function verbinden() { return schluessel() ? '' : html`<div class="einladung"><b>Mit der Zentrale verbinden</b><p>Dann kennt die App dein Hockey, deine Tagesform und sichert alles.</p><button class="knopf blau" data-akt="einstellungen">Einrichten</button></div>`; }

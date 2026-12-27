@@ -3,7 +3,7 @@ import { $, html, zeige, ICON, PFEIL, neueId } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { blatt, formular, meldung, menue } from '../blatt.js';
 import { figur, tagArt } from '../bausteine.js';
-import { uebung, bereiche } from '../uebungen.js';
+import { uebung, kurzName, bereiche } from '../uebungen.js';
 import { zielText, dauerS } from '../logik.js';
 import { grund, istBeine } from '../planer.js';
 import { sortierbar } from '../sortieren.js';
@@ -60,7 +60,7 @@ function bearbeite(id) {
   const e = () => S.einheit(id), setze = l => { sichere({ ...e(), uebungen: l }); };
   const b = blatt({ titel: e().name, dateien: ['plan'], art: 'planblatt', kopf: html`<button data-mehr aria-label="Mehr">${ICON.mehr}</button>`,
     inhalt: () => { const x = e(); if (!x) return ''; return html`<p class="hinweis">Etwa ${S.minutenVon(x, '2000-01-01')} Minuten${istBeine(x) ? '. Schwere Beine: nie am Tag vor Hockey oder einem Spiel' : ''}.</p>
-      <div class="gruppe bearbeiten">${x.uebungen.map((y, i) => { const u = uebung(y.uebung), n = x.uebungen[i + 1], paar = y.super && n?.super === y.super, offen = auf === y.uebung; return html`<div class="bzl ${paar ? 'paar' : ''} ${offen ? 'offen' : ''}" data-zeile="${y.uebung}"><div class="bkopf"><button class="bauf" data-auf="${y.uebung}" aria-expanded="${offen ? 'true' : 'false'}"><span class="uebild">${figur(y.uebung)}</span><span class="links"><b class="eine">${u.name}</b><small>${y.saetze} × ${zielText(u, y.wdh)} · Pause ${dauerS(y.pause ?? u.pause)}</small></span></button><span class="griff">${ICON.griff}</span></div>
+      <div class="gruppe bearbeiten">${x.uebungen.map((y, i) => { const u = uebung(y.uebung), n = x.uebungen[i + 1], paar = y.super && n?.super === y.super, offen = auf === y.uebung; return html`<div class="bzl ${paar ? 'paar' : ''} ${offen ? 'offen' : ''}" data-zeile="${y.uebung}"><div class="bkopf"><button class="bauf" data-auf="${y.uebung}" aria-expanded="${offen ? 'true' : 'false'}"><span class="uebild">${figur(y.uebung)}</span><span class="links"><b class="name">${kurzName(y.uebung)}</b><small>${y.saetze} × ${zielText(u, y.wdh)} · Pause ${dauerS(y.pause ?? u.pause)}</small></span></button><span class="griff">${ICON.griff}</span></div>
         ${offen ? html`<div class="bmehr">
           <div class="gzl"><span class="links">Sätze</span>${zl('saetze', y.saetze)}</div>
           <div class="gzl"><span class="links">${u.art === 'zeit' ? 'Sekunden' : 'Wdh'}</span>${zl('von', y.wdh[0])}<span>–</span>${zl('bis', y.wdh[1])}</div>

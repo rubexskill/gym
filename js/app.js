@@ -20,7 +20,7 @@ let jetzt = 'heute';
 function leiste() {
   const neu = trainer.ungelesen();
   const k = (id, name, i, n) => html`<button data-akt="geheZu" data-wert="${id}" ${id === jetzt ? html`aria-current="page"` : ''}>${i}<span>${name}</span>${n ? html`<em aria-label="${n} neu">${n}</em>` : ''}</button>`;
-  zeige($('#leiste'), html`${k('heute', 'Heute', ICON.heute)}${k('plan', 'Plan', ICON.plan)}<button class="sag" data-akt="sagsEinfach" aria-label="Sag’s einfach">${ICON.mikro}<span>Sag’s einfach</span></button>${k('fortschritt', 'Fortschritt', ICON.fortschritt)}${k('trainer', 'Trainer', ICON.trainer, neu)}`);
+  zeige($('#leiste'), html`${k('heute', 'Heute', ICON.heute)}${k('plan', 'Plan', ICON.plan)}<button class="sag" data-akt="sagsEinfach" aria-label="Sag’s einfach"><i class="sagkreis">${ICON.mikro}</i><span>Sag’s einfach</span></button>${k('fortschritt', 'Fortschritt', ICON.fortschritt)}${k('trainer', 'Trainer', ICON.trainer, neu)}`);
 }
 function zeichne() {
   if (spaeter(zeichne)) return;

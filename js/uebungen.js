@@ -14,6 +14,8 @@ export function setzeEigene(l) {
 export const alle = () => [...ALLE, ...eigene];
 const UNBEKANNT = { id: '', name: 'Übung', gruppe: '', geraet: '', art: 'gewicht', muskeln: {}, saetze: 3, wdh: [8, 12], pause: 90, so: [], alias: [], tausch: [], schritt: 2.5, start: 10 };
 export const uebung = id => nach.get(id) ?? eigene.find(e => e.id === id) ?? { ...UNBEKANNT, id, name: String(id ?? 'Übung') };
+/** Kurzer Name für Listen. Der volle steht in „So geht's“ und im Training. */
+export const kurzName = id => { const u = uebung(id); return u.kurz ?? u.name; };
 export const gibtEs = id => nach.has(id) || eigene.some(e => e.id === id);
 export const hatBild = id => nach.has(id);
 export const bild = (id, ende) => `bilder/uebungen/${id}-${ende}.webp`;

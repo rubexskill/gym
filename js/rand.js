@@ -42,3 +42,5 @@ export function rolle(box, y) {
   const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
   box.scrollTo({ top: klemme(y, 0, box.scrollHeight - box.clientHeight), behavior: ruhig ? 'auto' : 'smooth' });
 }
+/** Die Seite selbst rollt nie. Schiebt iOS sie doch ein Stück, kommt sie sofort zurück, außer beim Tippen. */
+addEventListener('scroll', () => { if (scrollY && !document.activeElement?.matches(EINGABE)) requestAnimationFrame(() => scrollTo(0, 0)); }, { passive: true });

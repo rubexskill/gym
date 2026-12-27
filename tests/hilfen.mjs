@@ -66,8 +66,8 @@ export class FalschesGitHub {
  * Seite mit fester Uhrzeit und vorbereiteten Daten.
  * daten = { plan: {...}, … }, github = FalschesGitHub
  */
-export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, geraet = {}, github, touch = false, token, sw = false, vorher, blur = true, rand } = {}) {
-  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
+export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, geraet = {}, github, touch = false, token, sw = false, vorher, blur = true, rand, schirm, alsApp = false } = {}) {
+  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, ...(schirm && { screen: { width: schirm[0], height: schirm[1] } }), deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
   const s = await k.newPage();
   s.fehler = []; s.setDefaultTimeout(8000);
   s.on('pageerror', e => s.fehler.push(String(e)));
@@ -85,6 +85,7 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
     for (const [n, d] of Object.entries(geraet)) localStorage.setItem('gym.geraet.' + n, JSON.stringify(d));
     if (token) localStorage.setItem('gym.geraet.token', JSON.stringify(token));
   }, { daten, geraet, token });
+  if (alsApp) await s.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   if (vorher) await vorher(s);
   // Notch und Home-Balken wie in der App vom Home-Bildschirm
   if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });

@@ -45,6 +45,27 @@ gruppe('Oberfläche', async t => {
     });
 });
 
+/** Mit dem Finger ziehen */
+const ziehe = async (s, x, y, dy) => { const c = await s.context().newCDPSession(s), p = (type, yy) => c.send('Input.dispatchTouchEvent', { type, touchPoints: yy == null ? [] : [{ x, y: yy }] }); await p('touchStart', y); for (let i = 1; i <= 8; i++) await p('touchMove', y + dy * i / 8); const o = await s.evaluate(() => [scrollY, document.querySelector('#app').getBoundingClientRect().top]); await p('touchEnd'); return o; };
+
+gruppe('Feinschliff', async t => {
+  for (const [name, voll, kurz] of [['iPhone', IPHONE, 59], ['iPad quer', IPAD, 24], ['iPad hoch', HOCH, 32]]) t.test(`${name}: iOS-Streifen unten, Leiste sitzt ganz unten, nichts wackelt`, async () => {
+    const [br, ho] = voll.groesse, s = await auf({ ...voll, groesse: [br, ho - kurz], schirm: [Math.min(br, ho), Math.max(br, ho)], alsApp: true });
+    const lage = () => s.evaluate(() => { const l = document.querySelector('#leiste').getBoundingClientRect(); return { unten: Math.round(l.bottom), fenster: innerHeight, luecke: document.documentElement.classList.contains('luecke'), farbe: getComputedStyle(document.documentElement).backgroundColor, app: document.querySelector('#app').offsetHeight, html: document.documentElement.offsetHeight, y: scrollY }; });
+    const a = await lage(); assert.equal(a.luecke, true); assert.equal(a.unten, ho - kurz); assert.equal(a.html, ho, 'so hoch wie der Bildschirm, damit iOS das Fenster vergrößert'); assert.equal(a.farbe, 'rgb(15, 16, 18)'); assert.equal(a.y, 0);
+    for (const [y, d] of [[ho - 30, -300], [300, 400], [300, -400]]) for (const o of [await ziehe(s, br > 700 ? 40 : 60, y > ho - 100 ? ho - kurz - 25 : y, d)]) assert.deepEqual(o, [0, 0], 'die Seite selbst bleibt stehen');
+    await s.setViewportSize({ width: br, height: ho }); await w(s, 600, 200); const z = await lage(); assert.equal(z.luecke, false); assert.equal(z.unten, ho); assert.equal(z.app, ho); await zu(s);
+  });
+  for (const [name, g] of Object.entries({ iPhone: IPHONE, 'iPhone SE': KLEIN, 'iPad hoch': HOCH, iPad: IPAD })) t.test(`${name}: Mikro mittig, Figur in der Kachel, gerade Linien, volle Namen, Platz über der Leiste`, async () => {
+    const s = await auf(g), r = await s.evaluate(() => {
+      const q = x => document.querySelector(x).getBoundingClientRect(), k = q('.sagkreis'), m = q('.sagkreis svg'), h = q('.held'), f = q('.heldbild'), e = document.querySelector('#heute'); e.scrollTop = 1e6;
+      const letzte = [...e.children].filter(x => !x.hidden && x.getClientRects().length).map(x => x.getBoundingClientRect().bottom).reduce((a, b) => Math.max(a, b)), z = [...document.querySelectorAll('.uezeile')];
+      return { mikro: [k.x + k.width / 2 - m.x - m.width / 2, k.y + k.height / 2 - m.y - m.height / 2], figur: [f.left - h.left, h.right - f.right, f.top - h.top, h.bottom - f.bottom], unten: e.getBoundingClientRect().bottom - letzte, rund: z.map(x => getComputedStyle(x).borderRadius + getComputedStyle(x).boxShadow), linie: z.slice(1).map(x => getComputedStyle(x, '::before').height), namen: [...document.querySelectorAll('.name')].filter(x => x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1).map(x => x.textContent) };
+    });
+    assert.ok(r.mikro.every(x => Math.abs(x) < .6), `Mikro ${r.mikro}`); assert.ok(r.figur.every(x => x >= 0), `Figur ${r.figur}`); assert.ok(r.unten >= 27, `unten ${r.unten}`); assert.ok(r.rund.length && r.rund.every(x => x === '0pxnone')); assert.ok(r.linie.every(x => x === '1px')); assert.deepEqual(r.namen, []); await zu(s);
+  });
+});
+
 gruppe('Training', async t => {
   t.test('ganzer Ablauf: Aufwärmen, Sätze, leicht/hart, Timer, Neuladen, Abschluss', async () => {
     const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '.aufzl .auftext', 100); await k(s, '[data-akt=ehAufEnde]');
