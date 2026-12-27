@@ -23,9 +23,12 @@ const tagJetzt = () => (gewaehlt && gewaehlt >= montag(S.heute()) ? gewaehlt : S
 const plusZeichen = { steigern: ICON.auf, halten: ICON.gleich, senken: ICON.ab, neu: ICON.plus, entlastung: ICON.gleich };
 export const ratMarke = (r, u) => html`<span class="marke ${r.art}">${plusZeichen[r.art]}<span>${u.art === 'gewicht' ? `${kg(r.kg)} kg` : u.art === 'zeit' ? `${r.wdh} s` : `${r.wdh}×`}</span></span>`;
 
+/** Kam Ruben über die Kachel im Dashboard (?von=dashboard)? Dann gibt es einen Weg zurück. */
+const vonDashboard = (() => { try { if (new URLSearchParams(location.search).get('von') === 'dashboard') sessionStorage.setItem('gym.von', '1'); return !!sessionStorage.getItem('gym.von'); } catch { return false; } })();
+
 function kopf() {
   const s = S.serie();
-  zeige($('#h-kopf'), html`<div><p class="datum">${langesDatum(datumVon(S.heute()))}</p><h1>${gewaehlt && gewaehlt !== S.heute() ? tagName(gewaehlt, S.heute()) : 'Heute'}</h1></div>
+  zeige($('#h-kopf'), html`<div>${vonDashboard ? html`<a class="zurueck" href="../steuerzentrale/">‹ Dashboard</a>` : ''}<p class="datum">${langesDatum(datumVon(S.heute()))}</p><h1>${gewaehlt && gewaehlt !== S.heute() ? tagName(gewaehlt, S.heute()) : 'Heute'}</h1></div>
     <div class="kopfrechts">${s.wochen || s.dieseWoche ? html`<button class="serie" data-akt="zuSerie" aria-label="${s.wochen} Wochen in Folge">${ICON.flamme}<b>${s.wochen}</b></button>` : ''}
     <button class="rund glas" data-akt="einstellungen" aria-label="Einstellungen">${ICON.zahnrad}</button></div>`);
 }

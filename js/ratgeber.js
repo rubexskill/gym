@@ -66,13 +66,13 @@ export function arbeitenAn({ einheiten, plan, prioritaeten = [], ziele = [], heu
 }
 
 /** Kurze Zahlen ohne Gesundheitswerte, für den Trainer im Claude-Projekt (gym-daten/stand.json). */
-export function kurzstand({ einheiten, heute, serie, plan, ampel }) {
+export function kurzstand({ einheiten, heute, serie, plan }) {
   const w = montag(heute), ids = [...new Set(einheiten.filter(e => e.datum >= plusTage(heute, -56)).flatMap(e => e.uebungen.map(x => x.uebung)))];
   return {
     hinweis: 'Automatisch aus der Gym-App. Nur Trends in Prozent, keine Gewichte und keine Gesundheitswerte.',
     stand: heute, wochenInFolge: serie.wochen, einheitenDieseWoche: einheiten.filter(e => e.datum >= w).length, einheitenLetzte4Wochen: einheiten.filter(e => e.datum >= plusTage(heute, -28)).length,
     letzteEinheiten: [...einheiten].sort((a, b) => a.datum.localeCompare(b.datum)).slice(-6).map(e => ({ datum: e.datum, name: e.name, saetze: satzZahl(e) })),
-    balance4Wochen: balance(einheiten, plusTage(heute, -28)), tagesform: ampel ?? 'unbekannt',
+    balance4Wochen: balance(einheiten, plusTage(heute, -28)),
     uebungen: ids.map(id => ({ uebung: uebung(id).name, trendProzent: trend(verlauf(einheiten, id), heute), ohneBestwertSeit: stillstand(verlauf(einheiten, id)) })).filter(x => x.trendProzent != null),
     leichteWochen: (plan.entlastungen ?? []).map(x => x.id).slice(-3),
   };

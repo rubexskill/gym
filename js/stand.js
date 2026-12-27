@@ -89,7 +89,8 @@ const entferneLeise = id => { ersetze('vorschlaege', { vorschlaege: hole('vorsch
 /** Tipp von Claude für heute, falls es einen gibt. */
 export const claudeTipp = () => { const t = hole('vorschlaege').tipp; return t?.datum === heute() && t.text ? t : null; };
 
-export const standFuerClaude = () => { if (!einheiten().length) return null; const l = lage(), a = l?.erholung == null ? null : l.erholung >= 67 ? 'gut' : l.erholung >= 34 ? 'mittel' : 'niedrig'; return { ...kurzstand({ einheiten: einheiten(), heute: heute(), serie: serie(), plan: plan(), ampel: a }) }; };
+/** Offener Kurzstand für Claude (stand.json): nur Trends, bewusst ohne Tagesform und Gewichte. */
+export const standFuerClaude = () => (einheiten().length ? kurzstand({ einheiten: einheiten(), heute: heute(), serie: serie(), plan: plan() }) : null);
 
 /** Eine fertige Einheit nachtragen oder ergänzen, z. B. aus „Sag's einfach“. */
 export function trageEin(datum, id, saetze) {

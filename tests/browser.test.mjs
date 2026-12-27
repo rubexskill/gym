@@ -169,5 +169,5 @@ gruppe('Gerät', async t => {
     const ms = await s.evaluate(async () => { const l = []; for (let i = 0; i < 8; i++) { const b = document.querySelector('[data-akt=ehSatzFertig],[data-akt=ehPauseWeg]'), t = performance.now(); b.click(); document.body.offsetHeight; l.push(performance.now() - t); await new Promise(r => setTimeout(r, 60)); } return l.sort((x, y) => x - y)[4]; });
     assert.ok(ms < 50, `Tippen kostet ${Math.round(ms)} ms`); assert.deepEqual(s.fehler, []); await s.context().close();
   });
-  t.test('Links von außen', async () => { const a = alles(), s = await seite(b, web.url + '#plan', { ...IPHONE, zeit: ZEIT, ...a, blur: false }); assert.ok(await s.isVisible('#plan h1')); await zu(s); });
+  t.test('Links von außen', async () => { const a = alles(), s = await seite(b, web.url + '?von=dashboard#plan', { ...IPHONE, zeit: ZEIT, ...a, blur: false }); assert.ok(await s.isVisible('#plan h1')); await k(s, '#leiste [data-wert=heute]'); assert.match(await text(s, '.zurueck'), /Dashboard/); await zu(s); });
 });

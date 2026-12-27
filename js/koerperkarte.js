@@ -15,6 +15,7 @@ const ganz = n => String(Math.round(n * 2) / 2).replace('.', ',');
 function ersatz(el, wo) {
   const { aus, m, sport } = werte(wo), h = heute(), l = Object.entries(aus).sort((a, b) => b[1].wert - a[1].wert).slice(0, 7);
   $('.buehne', el).classList.add('kein3d');
+  zeige($('.kk-text', el), html`${satz(wo, werte(wo))}`);
   zeige($('.kk-liste', el), html`<img src="bilder/koerper.webp" alt="" width="640" height="640"><ul>${l.map(([k]) => html`<li><button data-akt="kkWahl" data-id="${k}" aria-pressed="${wahl[wo] === k}"><b>${MUSKELN[k]}</b><span>${art[wo] === 'woche' ? `${ganz(m[k].saetze)}` : `${Math.round(Math.min(erholt(m[k], h), 1 - (sport[k] ?? 0)) * 100)} %`}</span></button></li>`)}${l.length ? '' : html`<li class="leise">${art[wo] === 'woche' ? 'Noch nichts trainiert.' : 'Alles frisch.'}</li>`}</ul>`);
 }
 aktionen.kkWahl = b => { const el = b.closest('.koerperkarte'), wo = el.dataset.wo; wahl[wo] = wahl[wo] === b.dataset.id ? null : b.dataset.id; zeichneKoerper(el, wo); };

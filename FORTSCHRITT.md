@@ -1,11 +1,137 @@
 # Fortschritt Gym-App
 
+Version 1. Alles aus dem Bauauftrag ist gebaut. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Noch nicht auf einem echten iPhone getestet**, und der stündliche Auftrag lief bisher nur mit erfundenen Daten.
+
 ## Fertig
-- **Figuren:** eigenes 3D-Modell mit 54 Übungen, animiert und drehbar, Muskeln leuchten
-- **Heute und Training:** Wochenleiste, Training des Tages, passendes Aufwärmen, Sätze antippen, Pausen-Timer, leicht/passt/hart, Tauschen, Supersätze, „Kürzer (30 Min)“, Scheibenrechner, Vorschlag fürs nächste Mal
+1. **Figuren:** eigenes 3D-Modell, 54 Übungen, animiert und drehbar, trainierte Muskeln leuchten. 108 Bilder im selben Stil.
+2. **Heute und Training:** Aufwärmen passend zum Tag, Sätze antippen, Aufwärmsätze, Supersätze, Pausen-Timer mit +30 s, leicht/passt/hart, Tauschen, „Kürzer (30 Min)“, Scheiben-Rechner, Steigern oder Halten. Nach einem Neustart geht es genau dort weiter.
+3. **Sag's einfach:** versteht Sätze, Spiele, Sport, Tests und Ausfälle ohne KI. Der Rest geht an Claude.
+4. **Plan:** Beispielplan Push, Pull, Beine, alles änderbar. Hockey kommt aus dem Dashboard, Spiele trägst du ein, der Plan rückt drumherum.
+5. **Athlytic:** Erholung, Schlaf, Belastung, Trend, Tipp für heute, leichte Wochen.
+6. **Fortschritt:** Bestwerte, Trends, Balance, „Daran arbeiten“, Vorschläge mit „Übernehmen“, Serie, Rekorde, Monats-Check (Fotos und Maße nur auf dem Gerät).
+7. **Ziele und Prioritäten:** Plan in Phasen, Tests, Prognose „Wenn du dranbleibst“, Reihenfolge per Ziehen.
+8. **Trainer:** Chat mit Antwort beim nächsten Lauf, „Jetzt live reden“ öffnet dein Claude-Projekt.
+9. **Verschlüsselung:** eigenes Gym-Passwort. Ohne Passwort geht nichts Persönliches in die Zentrale.
+10. **Claude-Auftrag:** Werkzeug, [Anleitung](werkzeuge/auftrag/ANLEITUNG.md) und [fertiger Prompt](werkzeuge/auftrag/PROMPT.md).
 
 ## Als Nächstes
-- Restliche Seiten prüfen, Abgleich testen, geplanter Claude-Auftrag, Anleitung zum Einrichten
+- Auf dem echten iPhone ausprobieren: Tastatur, Ton in der Pause, Ruckeln
+- Echten Plan übernehmen (siehe unten)
+- Kachel im Dashboard verlinken (siehe unten, ist nur beschrieben)
 
 ## Fragen an Ruben
-- (wird gesammelt)
+1. Dürfen die Zweige `claude/charming-clarke-uftpi8` in `gym` und `zentrale` auf `main`? Erst dann funktionieren App-Adresse und Auftrag.
+2. Fehlt dir eine Übung? Eigene Übungen kannst du anlegen, sie haben aber keine 3D-Figur. Sag mir, welche ich noch zeichnen soll.
+
+---
+
+# Einrichten, Schritt für Schritt
+
+Teil A reicht, um loszutrainieren.
+
+## A. App auf iPhone und iPad
+1. Auf github.com das Repo `gym` öffnen → **Settings** → **Pages**. Bei „Source“ **Deploy from a branch** wählen, bei „Branch“ **main** und **/(root)**, dann **Save**.
+2. Zwei Minuten warten. Auf dem iPhone in Safari `https://rubexskill.github.io/gym/` öffnen.
+3. **Teilen** → **Zum Home-Bildschirm** → **Hinzufügen**.
+4. Die App über das neue Symbol öffnen, einmal mit WLAN. Danach läuft sie auch ohne Netz.
+
+## B. Mit der Zentrale verbinden
+1. In der App auf das **Zahnrad** tippen → **Schlüssel holen**. Die vier Schritte stehen dort.
+2. Schlüssel einfügen → **Verbinden**. Dein Hockey erscheint in der Woche.
+3. Darunter ein **neues Gym-Passwort** ausdenken: mindestens 12 Zeichen, besser vier zufällige Wörter. **Im Passwort-Manager speichern.** Vergisst du es, sind die Daten in der Zentrale nicht mehr lesbar.
+4. Darunter bei „Athlytic“ einmal das **Gesundheits-Passwort vom Dashboard** eingeben.
+5. Auf dem iPad A2 bis B3 wiederholen, mit demselben Gym-Passwort. Schritt 4 ist dort nicht nötig.
+
+Beide Passwörter und den Schlüssel nie in einen Chat schreiben.
+
+## C. Stündlicher Claude-Auftrag
+Erst nach Teil B.
+
+**Eigene Umgebung anlegen**
+1. claude.ai/code öffnen, unten auf den Namen der Umgebung tippen und eine **neue Umgebung** anlegen. Name: **Gym**.
+2. „Network access“: **Limited**.
+3. Bei „Environment variables“ eine Zeile eintragen, hinter dem = dein Gym-Passwort: `GYM_PASSWORT=…`
+4. Speichern. Diese Umgebung nur für den Gym-Auftrag benutzen.
+
+**Auftrag anlegen**
+1. claude.ai/code/routines öffnen → **New task**.
+2. Name: **Gym-Trainer**. Als Prompt den Text aus [PROMPT.md](werkzeuge/auftrag/PROMPT.md) einfügen.
+3. Bei „Repository“ **beide** auswählen: `gym` und `zentrale`.
+4. Bei „Cloud environment“ **Gym** auswählen.
+5. Zeitplan erst einmal auf stündlich. Unter „Advanced settings“ → „Connectors“ alle entfernen.
+6. **Create**.
+7. Neben dem Namen im Menü **Edit** → beim Zeitplan **Custom** und das hier eintragen: `CRON_TZ=Europe/Berlin 7 7-22 * * *` (jede Stunde um sieben nach, 7 bis 22 Uhr).
+8. In der App im Reiter „Trainer“ eine Testfrage schicken, kurz warten, dann im Auftrag **Run now**. Ein paar Minuten später steht die Antwort in der App.
+
+Die Knöpfe können inzwischen etwas anders heißen (Stand der Anleitung: 27.12.2026). Jeder Lauf verbraucht etwas von deinem Claude-Limit, ohne Neues nur sehr wenig. Wird es zu viel, nimm `7-22/2` statt `7-22` für alle zwei Stunden.
+
+## D. Projekt „Fitness Coach“
+1. In der Claude-App das Projekt öffnen und den Text unten bei den Projekt-Anweisungen einfügen.
+2. Den Link des Projekts kopieren und in der Gym-App unter **Zahnrad** → „Claude-App“ einfügen. Jetzt führt „Jetzt live reden“ dorthin.
+
+```
+Du bist mein Trainer für Kraft, Hockey und Sprungkraft. Antworte auf Deutsch, kurz, konkret und ehrlich, mit Grund.
+
+Meine Gym-App speichert in meinem privaten GitHub-Repo rubexskill/zentrale im Ordner gym-daten/. Hast du dort Zugriff, lies zuerst gym-daten/README.md und dann:
+- plan.json: mein Trainingsplan
+- ziele.json: Ziele und Prioritäten, die Reihenfolge zählt
+- vorschlaege.json: Vorschläge und was ich angenommen oder abgelehnt habe
+- stand.json: meine Trends in Prozent
+Die anderen Dateien (Training, Chat, Athlytic) sind verschlüsselt. Versuch nicht, sie zu öffnen, und frag mich nie nach einem Passwort. Brauchst du Werte, frag mich danach. Hast du keinen Zugriff auf GitHub, frag mich nach dem, was du brauchst.
+
+Regeln: Hockey geht vor. Am Tag vor Hockey oder einem Spiel keine schweren Beine. Bei starken oder anhaltenden Schmerzen: Pause und zum Arzt oder zur Physiotherapie.
+
+Wenn wir den Plan ändern, gib mir am Ende diesen Block zum Kopieren. Ich schicke ihn in der Gym-App im Reiter „Trainer“ ab, dann wird er übernommen:
+
+TRAININGSPLAN
+Einheit: Push
+- Bankdrücken | 3 × 6–8 | Pause 150 s
+- Seitheben | 3 × 12–15 | Pause 60 s
+Einheit: Pull
+- ...
+ENDE
+Bei kleinen Änderungen reicht ein Satz: „Ändere: …“.
+```
+
+## E. Deinen echten Plan übernehmen
+Im Gym-Trainer-Chat schreiben: „Gib mir meinen Plan als TRAININGSPLAN-Block“, das Format steht oben. Den Block in der Gym-App im Reiter **Trainer** abschicken. Beim nächsten Lauf ist er drin. Oder du änderst den Beispielplan selbst unter „Plan“.
+
+---
+
+# Entscheidungen
+
+## Ist eine Umgebungsvariable sicher genug für das Gym-Passwort?
+**Ja, aber nur in einer eigenen Umgebung „Gym“, nicht in „Default“.** Stand der Claude-Doku vom 27.12.2026:
+- Umgebungsvariablen sind kein Tresor: Wer die Umgebung benutzen darf, kann sie lesen, und jede Sitzung darin auch. In „Default“ hätte jede deiner Claude-Code-Sitzungen das Passwort. In einer eigenen, persönlichen Umgebung nur dieser eine Auftrag.
+- Die sichereren „Network secrets“ passen hier nicht: Sie werden nur an Webseiten geschickt, das Werkzeug kann damit nichts entschlüsseln.
+- „Limited“ sperrt fremde Server, damit kann kaum etwas abfließen.
+- Das Werkzeug entschlüsselt nur im Arbeitsspeicher, gibt das Passwort nie aus und lehnt Gesundheitsangaben in offenen Dateien ab.
+
+**Was du wissen solltest:** Damit Claude antworten kann, sieht er im Lauf deinen Chat und deine letzten Trainings. Das steht dann im Verlauf dieser Sitzung in deinem Claude-Konto. Athlytic sieht er nur als Wort („Erholung mittel“), nie als Zahl.
+
+**Plan B:** Lass `GYM_PASSWORT` weg. Der Auftrag macht dann nur die Morgen-Auswertung mit `stand.json` (Trends in Prozent, ohne Gewichte und Tagesform). Den Chat kann er dann nicht beantworten, dafür gibt es „Jetzt live reden“.
+
+**Passwort loswerden:** Umgebung „Gym“ löschen.
+
+## Kleineres
+- `plan.json`, `ziele.json`, `vorschlaege.json` und `stand.json` liegen offen in der privaten Zentrale, damit auch andere Claude-Chats planen können. `training.json`, `inbox.json`, `trainer.json` und `athlytic.json` sind verschlüsselt.
+- Die App schreibt nur in `gym-daten/`. Aus `dashboard-daten/` liest sie nur.
+- Fotos und Maße aus dem Monats-Check verlassen das Gerät nie. Löschst du die App, sind sie weg.
+- Die 3D-Figuren sind selbst gerechnet, nichts kommt von anderen Servern.
+
+---
+
+# Für das Dashboard: Gym-Kachel verlinken
+Nur beschrieben, in `steuerzentrale` ist nichts geändert.
+
+1. **`js/kacheln/gym.js`, Fenster „Gym & Health“:** ganz oben im `inhalt` einen Knopf einfügen:
+   `<a class="knopf blau" href="../gym/?von=dashboard#heute">Gym-App öffnen</a>`
+2. **Wahlweise direkt:** In `aktionen.gym` statt des Fensters `location.href = '../gym/?von=dashboard#heute'`. Das Fenster mit Schlaf und Puls bräuchte dann einen eigenen Weg, zum Beispiel den Titel der Kachel.
+3. **`manifest.json`:** `"scope": "./"` auf `"scope": "/"` ändern. Sonst öffnet das iPhone den Link voraussichtlich in einem Browser-Fenster über dem Dashboard. `id` und `start_url` bleiben. Bitte am Gerät testen.
+4. `VERSION` in `js/version.js` und `sw.js` hochzählen.
+
+Mit `?von=dashboard` zeigt die Gym-App oben links „‹ Dashboard“ als Rückweg.
+
+Mögliche Ziele: `#heute`, `#training` (ein laufendes Training geht auf), `#plan`, `#fortschritt`, `#trainer`, `#sagen`.
+
+**Haken auf dem iPhone:** Apps auf dem Home-Bildschirm haben getrennte Speicher. Über das Dashboard geöffnet, ist die Gym-App wie ein weiteres Gerät: einmal Schlüssel und Gym-Passwort eingeben, danach gleicht sie sich ab. Ein gerade laufendes Training siehst du dort nicht. Im Gym also immer das Gym-Symbol nehmen.
