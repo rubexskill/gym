@@ -1,0 +1,102 @@
+// Der gemeinsame Stand der App: Plan, heutiger Tag, Sport, Serie. Alles wird aus den gespeicherten Daten berechnet.
+import { hole, ersetze, speichere, entferne, geraet, beiAenderung } from './speicher.js';
+import { dash } from './sync.js';
+import { sportAm, wochenplan, BEISPIELPLAN } from './planer.js';
+import { verlauf, naechstes, serie as rechneSerie, dauer } from './logik.js';
+import { uebung, setzeEigene } from './uebungen.js';
+import { lage as rechneLage } from './athlytic.js';
+import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand } from './ratgeber.js';
+import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
+
+export const heute = () => tag();
+
+// Zwischenspeicher: gilt, bis sich Daten oder der Tag ändern
+let merk = new Map(), merkTag = '';
+export const vergiss = () => { merk = new Map(); setzeEigene(hole('plan').eigene); };
+beiAenderung(vergiss);
+const einmal = (k, f) => { if (merkTag !== heute()) { merk = new Map(); merkTag = heute(); } if (!merk.has(k)) merk.set(k, f()); return merk.get(k); };
+
+// ── Plan ──────────────────────────────────────────────────
+export const istBeispiel = () => !hole('plan').einheiten.length || !!hole('plan').beispiel;
+export const plan = () => einmal('plan', () => { const p = hole('plan'); return p.einheiten.length ? p : { ...p, einheiten: BEISPIELPLAN.einheiten, regeln: { ...BEISPIELPLAN.regeln, ...p.regeln }, beispiel: true }; });
+/** Teile des Plans ändern. Aus dem Beispiel wird dabei der eigene Plan. */
+export function setzePlan(teile, eigen = !!teile.einheiten) {
+  const p = plan();
+  ersetze('plan', { ...(!hole('plan').einheiten.length && { einheiten: p.einheiten, regeln: p.regeln }), ...(eigen ? { beispiel: false } : !hole('plan').einheiten.length ? { beispiel: true } : {}), ...teile });
+}
+export const einheit = id => plan().einheiten.find(e => e.id === id);
+export function aenderePlan(aenderung) {
+  const p = plan(), neu = wendeAn(p, aenderung);
+  if (!neu) return null;
+  const teile = {};
+  for (const k of ['einheiten', 'entlastungen', 'tage', 'regeln']) if (neu[k] !== p[k]) teile[k] = neu[k];
+  const alt = Object.fromEntries(Object.keys(teile).map(k => [k, p[k] ?? []]));
+  setzePlan(teile);
+  return () => setzePlan(alt);
+}
+export const legeTag = (t, e) => { const l = (plan().tage ?? []).filter(x => x.id !== t && x.id >= plusTage(heute(), -30)); setzePlan({ tage: e ? [...l, { id: t, einheit: e }] : l }, false); };
+export const istEntlastung = (t = heute()) => (plan().entlastungen ?? []).some(x => x.id === montag(t));
+
+// ── Sport und Woche ───────────────────────────────────────
+export const training = () => hole('training');
+export const einheiten = () => training().einheiten;
+export const sport = t => einmal('sport' + t, () => sportAm(t, { spiele: plan().spiele, dash: dash(), sport: training().sport }));
+export const woche = (t = heute()) => einmal('woche' + montag(t), () => {
+  const w = montag(t), jetzt = montag(heute()), letzte = w > jetzt ? woche(plusTage(w, -7)).filter(x => x.einheit).at(-1)?.einheit.id : undefined;
+  return wochenplan({ tag: t, heute: heute(), einheiten: plan().einheiten, tage: plan().tage, getan: einheiten(), sport, proWoche: plan().regeln?.proWoche, letzte });
+});
+export const tagPlan = (t = heute()) => woche(t).find(x => x.datum === t);
+/** Übungen einer Einheit, in leichten Wochen mit einem Satz weniger. */
+export const uebungenVon = (e, t = heute()) => (istEntlastung(t) ? e.uebungen.map(x => ({ ...x, saetze: Math.max(1, x.saetze - 1) })) : e.uebungen);
+export const minutenVon = (e, t) => dauer(uebungenVon(e, t));
+export const naechstesMal = (id, wdh) => einmal(`next${id}${wdh}`, () => naechstes(id, wdh, verlaufVon(id), { entlastung: istEntlastung() }));
+export const verlaufVon = id => einmal('v' + id, () => verlauf(einheiten(), id));
+
+/** Seit wann benutzt Ruben die App? Vorher zählt geplanter Sport nicht. */
+const seit = () => einmal('seit', () => [...einheiten(), ...training().sport].map(x => x.datum).sort()[0] ?? heute());
+/** Was an einem Tag gemacht wurde: { kraft:[…], sport:[…] } */
+export const getanAm = t => einmal('getan' + t, () => {
+  const kraft = einheiten().filter(e => e.datum === t), von = training().sport.filter(s => s.datum === t && !s.faellt);
+  const vorbei = t < heute() || (t === heute() && sport(t).some(s => (inMinuten(s.zeit) ?? 1440) + s.min <= jetztMinuten()));
+  const geplant = t >= seit() && vorbei ? sport(t).filter(s => !von.some(v => v.art === s.art)) : [];
+  return { kraft, sport: [...von.map(s => ({ ...s, titel: s.art })), ...geplant] };
+});
+export const wochenZiel = () => plan().regeln?.streakZiel ?? 3;
+export const serie = () => einmal('serie', () => { const m = {}; for (let t = seit(); t <= heute(); t = plusTage(t, 1)) { const g = getanAm(t), n = (g.kraft.length ? 1 : 0) + g.sport.length; if (n) m[t] = n; } return rechneSerie(m, heute(), wochenZiel(), seit()); });
+
+// ── Athlytic, Rat ─────────────────────────────────────────
+export const lage = () => einmal('lage', () => rechneLage(hole('athlytic').tage, heute()));
+export const prioritaeten = () => hole('ziele').prioritaeten;
+export const ziele = () => hole('ziele').ziele;
+export const entlastung = () => einmal('entl', () => entlastungFaellig({ einheiten: einheiten(), entlastungen: plan().entlastungen, lage: lage(), heute: heute() }));
+export const arbeiten = () => einmal('arbeiten', () => {
+  let sportTage = 0; for (let i = 0; i < 28; i++) if (sport(plusTage(heute(), -i)).length) sportTage++;
+  return arbeitenAn({ einheiten: einheiten(), plan: plan(), prioritaeten: prioritaeten(), ziele: ziele(), heute: heute(), sportTage });
+});
+/** Offene Vorschläge: von Claude zuerst, dann die der App. */
+export const vorschlaege = () => einmal('vor', () => {
+  const l = hole('vorschlaege').vorschlaege, erledigt = new Set(l.filter(v => v.status && v.status !== 'neu').map(v => v.id));
+  const lokal = arbeiten().map(a => a.vorschlag).filter(Boolean), e = entlastung();
+  if (e) lokal.unshift({ id: 'leicht-' + montag(heute()), art: 'entlastung', lokal: true, titel: 'Leichte Woche einlegen', text: `${e.grund} Eine Woche mit weniger Sätzen und Gewicht bringt dich danach weiter.`, aenderung: [{ op: 'entlastung', woche: heute() }] });
+  return [...l.filter(v => !v.status || v.status === 'neu'), ...lokal.filter(v => !erledigt.has(v.id))];
+});
+export function entscheide(v, ja) {
+  const zurueck = ja ? aenderePlan(v.aenderung) : null;
+  speichere('vorschlaege', 'vorschlaege', { ...v, status: ja ? 'uebernommen' : 'abgelehnt', entschieden: new Date().toISOString() });
+  return () => { zurueck?.(); if (v.lokal) entferneLeise(v.id); else speichere('vorschlaege', 'vorschlaege', { ...v, status: 'neu' }); };
+}
+const entferneLeise = id => { ersetze('vorschlaege', { vorschlaege: hole('vorschlaege').vorschlaege.filter(x => x.id !== id) }); };
+/** Tipp von Claude für heute, falls es einen gibt. */
+export const claudeTipp = () => { const t = hole('vorschlaege').tipp; return t?.datum === heute() && t.text ? t : null; };
+
+export const standFuerClaude = () => { if (!einheiten().length) return null; const l = lage(), a = l?.erholung == null ? null : l.erholung >= 67 ? 'gut' : l.erholung >= 34 ? 'mittel' : 'niedrig'; return { ...kurzstand({ einheiten: einheiten(), heute: heute(), serie: serie(), plan: plan(), ampel: a }) }; };
+
+/** Eine fertige Einheit nachtragen oder ergänzen, z. B. aus „Sag's einfach“. */
+export function trageEin(datum, id, saetze) {
+  const da = einheiten().filter(e => e.datum === datum).at(-1), s = saetze.map(x => ({ ...x }));
+  if (!da) return speichere('training', 'einheiten', { datum, beginn: new Date().toISOString(), name: 'Freies Training', uebungen: [{ uebung: id, saetze: s }] });
+  const u = da.uebungen.some(x => x.uebung === id) ? da.uebungen.map(x => (x.uebung === id ? { ...x, saetze: [...x.saetze, ...s] } : x)) : [...da.uebungen, { uebung: id, saetze: s }];
+  return speichere('training', 'einheiten', { ...da, uebungen: u });
+}
+export { speichere, entferne, geraet, hole, uebung };
+export const aendereZiel = (id, teil) => { const z = ziele().find(x => x.id === id); return z && speichere('ziele', 'ziele', { ...z, ...teil }); };

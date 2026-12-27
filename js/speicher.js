@@ -4,12 +4,13 @@ import { gleich, mische, istGeloescht } from './mischen.js';
 
 /** Aufbau jeder Datei – dokumentiert in zentrale/gym-daten/README.md */
 export const LEER = {
-  plan: { einheiten: [], tage: [], spiele: [], entlastungen: [], regeln: {} },
+  plan: { einheiten: [], tage: [], spiele: [], entlastungen: [], eigene: [], regeln: {} },
   training: { einheiten: [], sport: [], tests: [] },
   ziele: { ziele: [], prioritaeten: [] },
   inbox: { eintraege: [] },
   trainer: { nachrichten: [] },
   vorschlaege: { vorschlaege: [], tipp: {} },
+  athlytic: { tage: {} },
 };
 export const DATEIEN = Object.keys(LEER);
 
@@ -55,6 +56,8 @@ function gemeldet(name, quelle = 'hier') {
   for (const f of hoerer) f(name, quelle);
 }
 
+/** Seite neu zeichnen, ohne dass sich Daten geändert haben. */
+export const neuZeichnen = () => hoerer.forEach(f => f('', 'ansicht'));
 export const hole = name => stand[name];
 const jetzt = () => new Date().toISOString();
 
@@ -98,7 +101,22 @@ export function entferne(name, feld, id) {
     return neu;
   };
 }
-/** Einzelnes Objekt setzen, z. B. gym.werte */
+/** Mehrere Felder einer Datei auf einmal ersetzen, z. B. den ganzen Plan nach einem Vorschlag. Geändertes bekommt einen neuen Zeitstempel. */
+export function ersetze(name, teile) {
+  const neu = { ...stand[name] };
+  for (const [feld, wert] of Object.entries(teile)) {
+    if (!Array.isArray(wert)) { neu[feld] = wert && typeof wert === 'object' ? { ...wert, geaendert: jetzt() } : wert; continue; }
+    const alt = new Map((stand[name][feld] ?? []).map(e => [e.id, e])), da = new Set(wert.map(e => e.id));
+    neu[feld] = wert.map(e => (gleich(e, alt.get(e.id)) ? e : { ...e, geaendert: jetzt() }));
+    const weg = [...alt.keys()].filter(id => !da.has(id));
+    if (weg.length) neu.geloescht = [...(neu.geloescht ?? []), ...weg.map(id => ({ id, liste: feld, geaendert: jetzt() }))];
+    // Wieder da, was schon einmal gelöscht war (z. B. rückgängig gemacht): Vermerk aufheben
+    if (neu.geloescht) neu.geloescht = neu.geloescht.filter(g => g.liste !== feld || !da.has(g.id));
+  }
+  stand[name] = neu;
+  gemeldet(name);
+}
+/** Einzelnes Objekt setzen, z. B. plan.regeln */
 export function setze(name, feld, wert) {
   stand[name] = { ...stand[name], [feld]: { ...wert, geaendert: jetzt() } };
   gemeldet(name);

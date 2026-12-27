@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Gym</title>
+<meta name="description" content="Training, Plan und Fortschritt">
+<meta name="theme-color" content="#0B0B0D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gym">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <nav id="leiste" aria-label="Bereiche"></nav>
+  <main id="seiten">
+    <section class="seite" id="heute" aria-label="Heute">
+      <header class="kopf" id="h-kopf"></header>
+      <div id="h-laeuft"></div>
+      <div id="h-woche"></div>
+      <section class="karte held" id="h-held"></section>
+      <section class="karte" id="h-form"></section>
+      <section class="karte" id="h-liste"></section>
+      <section class="karte koerperkarte" id="h-koerper"></section>
+      <section class="karte" id="h-rat"></section>
+      <footer class="fuss" id="h-fuss"></footer>
+    </section>
+    <section class="seite" id="plan" aria-label="Plan" hidden></section>
+    <section class="seite" id="fortschritt" aria-label="Fortschritt" hidden></section>
+    <section class="seite" id="trainer" aria-label="Trainer" hidden></section>
+  </main>
+</div>
+<div id="einheit" hidden></div>
+<div id="meldung" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

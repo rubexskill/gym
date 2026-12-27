@@ -1,0 +1,88 @@
+// Einstellungen: Verbindung zur Zentrale, Passwörter, Ton. Dazu der Statuspunkt unten auf „Heute“.
+import { html, zeige, $ } from './hilfe.js';
+import { geraet, ersetze, LEER, kopie } from './speicher.js';
+import { schluessel } from './github.js';
+import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, pruefeTresor, pruefeGesundheit, fehlerText } from './sync.js';
+import { tresor, gesundheitsTresor, leiteGym, leiteGesundheit } from './tresor.js';
+import { wannWar, uhr } from './zeit.js';
+import { aktionen } from './akt.js';
+import { blatt, meldung } from './blatt.js';
+import { VERSION } from './version.js';
+import { masseText } from './hoehe.js';
+import * as S from './stand.js';
+
+const TOKEN_SEITE = 'https://github.com/settings/personal-access-tokens/new?name=Gym-App&description=Gym-App+auf+iPhone+und+iPad&target_name=rubexskill&expires_in=365&contents=write';
+const stand = () => {
+  const z = zustand.zeit && new Date(zustand.zeit), wann = z ? (wannWar(z) === 'heute' ? uhr(z) : wannWar(z)) : '';
+  return { aus: ['', 'Nur auf diesem Gerät'], laeuft: ['laeuft', 'Gleicht ab …'], gut: ['gut', `Abgeglichen ${wann}`], offline: ['', wann ? `Offline · Stand ${wann}` : 'Offline'], fehler: ['fehler', zustand.text] }[zustand.art];
+};
+export function zeichneFuss(el = $('#h-fuss')) {
+  const [k, t] = stand();
+  zeige(el, html`<button data-akt="einstellungen"><i class="${k}"></i><span>${t}</span><span>· Version ${VERSION}</span></button>`);
+  offen?.sanft();
+}
+beiZustand(() => zeichneFuss());
+
+let offen = null;
+const FEHLER = html`<p class="hinweis" data-fehler hidden style="color:#FF6961"></p>`;
+aktionen.einstellungen = () => {
+  if (offen) return;
+  offen = blatt({
+    titel: 'Einstellungen', beimZu: () => { offen = null; },
+    inhalt: () => {
+      const da = !!schluessel(), [, t] = stand(), p = S.plan().regeln ?? {};
+      return html`<h3>1. Verbindung zur Zentrale</h3>
+        ${da ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>${t}</small></span></div>
+            <button class="gzl" data-jetzt><span class="links blautext">Jetzt abgleichen</span></button><button class="gzl" data-raus><span class="links rottext">Schlüssel entfernen</span></button></div>`
+        : html`<form data-token class="block"><p class="hinweis">1. Tipp auf „Schlüssel holen“ und melde dich bei GitHub an.<br>2. Bei „Repository access“ wähle „Only select repositories“ und dann nur <b>zentrale</b>.<br>3. Bei „Permissions“ muss „Contents“ auf „Read and write“ stehen.<br>4. Ganz unten „Generate token“, dann kopieren und hier einfügen.</p>
+            <a class="knopf zweit" href="${TOKEN_SEITE}" target="_blank" rel="noopener">Schlüssel holen ›</a>
+            <input class="eingabe" type="password" name="token" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Zugangsschlüssel">${FEHLER}
+            <button class="knopf blau">Verbinden</button><p class="hinweis">Er bleibt auf diesem Gerät und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
+        ${da ? html`<h3>2. Gym-Passwort</h3>${tresor() ? html`<div class="gruppe"><div class="gzl"><span class="links">Eingerichtet<small>Training, Chat und Athlytic-Kopie sind verschlüsselt</small></span></div><button class="gzl" data-gymweg><span class="links rottext">Auf diesem Gerät vergessen</span></button></div>`
+          : html`<form data-gym class="block"><p class="hinweis">Damit wird dein Training verschlüsselt, bevor es in die Zentrale geht. Nimm ein neues, langes Passwort (mindestens 12 Zeichen), nicht das vom Dashboard. Auf jedem Gerät dasselbe. Vergessen heißt: Die Daten in der Zentrale sind nicht mehr lesbar.</p><input class="eingabe" type="password" name="pw" placeholder="Gym-Passwort" autocomplete="new-password" aria-label="Gym-Passwort">${FEHLER}<button class="knopf blau">Einrichten</button></form>`}` : ''}
+        ${da && tresor() ? html`<h3>3. Athlytic</h3>${gesundheitsTresor() ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>Kommt über den Kurzbefehl des Dashboards</small></span></div><button class="gzl" data-gesweg><span class="links rottext">Trennen</span></button></div>`
+          : html`<form data-ges class="block"><p class="hinweis">Einmal das <b>Gesundheits-Passwort vom Dashboard</b> eingeben. Die App liest damit die Werte, die dein Kurzbefehl schon sammelt. Ein Gerät reicht, die anderen bekommen eine verschlüsselte Kopie.</p><input class="eingabe" type="password" name="pw" placeholder="Gesundheits-Passwort" autocomplete="off" aria-label="Gesundheits-Passwort">${FEHLER}<button class="knopf blau">Verbinden</button></form>`}` : ''}
+        <h3>Training</h3><div class="gruppe">
+          <div class="gzl"><span class="links">Krafteinheiten pro Woche</span>${zaehler('proWoche', p.proWoche ?? S.plan().einheiten.length, 1, 6)}</div>
+          <div class="gzl"><span class="links">Wochenziel für die Serie<small>Hockey zählt mit</small></span>${zaehler('streakZiel', S.wochenZiel(), 1, 7)}</div>
+          <label class="gzl"><span class="links">Ton am Ende der Pause</span><input class="schalter" type="checkbox" role="switch" name="ton" ${geraet.hole('ton') === false ? '' : 'checked'}></label>
+          <label class="gzl"><span class="links">Übungen im Training bewegen<small>Aus spart Akku</small></span><input class="schalter" type="checkbox" role="switch" name="drei" ${geraet.hole('kein3d') ? '' : 'checked'}></label></div>
+        <h3>Claude-App</h3><div class="gruppe"><label class="zfeld"><span>Link zu deinem Projekt „Fitness Coach“</span><input name="projekt" type="url" inputmode="url" placeholder="https://claude.ai/project/…" value="${geraet.hole('projekt', '')}" autocomplete="off"></label></div>
+        <p class="hinweis mitte">Gym · Version ${VERSION}<br><small>${masseText()}</small></p>`;
+    },
+  });
+  const el = offen.el;
+  el.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, knopf = $('button:not([type=button])', f), fehler = $('[data-fehler]', f), sag = t => { fehler.textContent = t; fehler.hidden = false; }, w = new FormData(f);
+    fehler.hidden = true; knopf.disabled = true; const alt = knopf.textContent; knopf.textContent = 'Prüfe …';
+    try {
+      if (f.matches('[data-token]')) { const t = String(w.get('token')).trim(); if (!t) return sag('Bitte den Schlüssel einfügen.'); await pruefeSchluessel(t); geraet.setze('token', t); offen.neu(); gleicheAlles(); meldung('Verbunden'); }
+      if (f.matches('[data-gym]')) {
+        const p = String(w.get('pw')); if (p.length < 12) return sag('Mindestens 12 Zeichen, bitte.');
+        const t = await leiteGym(p), ok = await pruefeTresor(t);
+        if (ok === false) return sag('In der Zentrale liegen schon Daten mit einem anderen Gym-Passwort.');
+        geraet.setze('tresor', t); offen.neu(); gleicheAlles(); meldung(ok ? 'Passt. Deine Daten kommen' : 'Gym-Passwort eingerichtet');
+      }
+      if (f.matches('[data-ges]')) {
+        const t = await leiteGesundheit(String(w.get('pw'))), ok = await pruefeGesundheit(t);
+        if (ok === false) return sag('Das passt nicht zum Dashboard.'); if (ok === null) return sag('In der Zentrale liegen noch keine Werte aus dem Kurzbefehl.');
+        geraet.setze('tresorGesundheit', t); offen.neu(); gleicheAlles(); meldung('Athlytic verbunden');
+      }
+    } catch (x) { sag(fehlerText(x)); } finally { if (knopf.isConnected) { knopf.disabled = false; knopf.textContent = alt; } }
+  });
+  el.addEventListener('click', e => {
+    const h = s => e.target.closest(s);
+    if (h('[data-jetzt]')) gleicheAlles();
+    if (h('[data-raus]')) { geraet.setze('token', null); offen.neu(); gleicheAlles(); }
+    if (h('[data-gymweg]')) { geraet.setze('tresor', null); offen.neu(); }
+    if (h('[data-gesweg]')) { geraet.setze('tresorGesundheit', null); ersetze('athlytic', kopie(LEER.athlytic)); geraet.setze('dashSha', { ...geraet.hole('dashSha', {}), gesundheit: null }); offen.neu(); }
+    const z = h('[data-z]'); if (z) { S.setzePlan({ regeln: { ...S.plan().regeln, [z.dataset.z]: Number(z.dataset.w) } }, false); offen.neu(); }
+  });
+  el.addEventListener('change', e => {
+    if (e.target.name === 'ton') geraet.setze('ton', e.target.checked ? null : false);
+    if (e.target.name === 'drei') geraet.setze('kein3d', e.target.checked ? null : true);
+    if (e.target.name === 'projekt') { const v = e.target.value.trim(); if (v && !/^https:\/\/claude\.ai\//.test(v)) return meldung('Der Link muss mit https://claude.ai/ anfangen'); geraet.setze('projekt', v || null); meldung('Gemerkt'); }
+  });
+};
+const zaehler = (n, w, min, max) => html`<span class="zaehler"><button type="button" data-z="${n}" data-w="${Math.max(min, w - 1)}" aria-label="weniger" ${w <= min ? 'disabled' : ''}>−</button><b class="ziffern">${w}</b><button type="button" data-z="${n}" data-w="${Math.min(max, w + 1)}" aria-label="mehr" ${w >= max ? 'disabled' : ''}>+</button></span>`;

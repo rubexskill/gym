@@ -217,7 +217,9 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     const a = kamera.az + drehung, h = kamera.hoch + kipp, blick = [Math.sin(a) * Math.cos(h), -Math.cos(a) * Math.cos(h), Math.sin(h)], s = kamera.groesse, ab = s * 85 / 36, auge = kamera.mitte.map((x, i) => x + blick[i] * ab);
     const r = norm(kreuz([0, 0, 1], blick)), o = kreuz(blick, r), f = 85 / 18, nah = ab - 3, fern = ab + 4;
     const sicht = new Float32Array([r[0], o[0], blick[0], 0, r[1], o[1], blick[1], 0, r[2], o[2], blick[2], 0, -punkt(r, auge), -punkt(o, auge), -punkt(blick, auge), 1]);
-    const n = Math.max(.1, nah), sx = seite > 1 ? 1 / seite : 1, sy = seite > 1 ? 1 : seite;
+    // Stehender Körper im Hochformat: Höhe ausnutzen, solange er in der Breite passt
+    const zoom = seite < 1 && kamera.breite ? Math.max(1, s / Math.max(s * seite, kamera.breite)) : 1;
+    const n = Math.max(.1, nah), sx = (seite > 1 ? 1 / seite : 1) * zoom, sy = (seite > 1 ? 1 : seite) * zoom;
     return { auge, blick, r, o, M: mal(new Float32Array([f * sx, 0, 0, 0, 0, f * sy, 0, 0, 0, 0, (fern + n) / (n - fern), -1, 0, 0, 2 * fern * n / (n - fern), 0]), sicht) };
   }
   function zeichneAlles(M, k, flach, i, t) {
@@ -286,7 +288,7 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     muskeln(x, sofort) { glutZiel.fill(0); for (const [n, v] of Object.entries(x)) { const i = m.gruppen.indexOf(n); if (i > 0) glutZiel.set([...v.farbe, v.wert], i * 4); } for (let i = 0; i < GRUPPEN; i++) if (!glut[i * 4 + 3]) glut.set(glutZiel.subarray(i * 4, i * 4 + 3), i * 4); if (sofort) glut.set(glutZiel); nochmal(); },
     uebung(n) {
       b = bewegung(m, n ?? 'stand') ?? bewegung(m, 'hampelmann');
-      if (n && m.uebungen[n]) Object.assign(kamera, { az: b.az * Math.PI / 180, hoch: b.hoch * Math.PI / 180, mitte: b.mitte, groesse: b.groesse }); else { kamera.az = (az ?? 24) * Math.PI / 180; }
+      if (n && m.uebungen[n]) Object.assign(kamera, { breite: 0, az: b.az * Math.PI / 180, hoch: b.hoch * Math.PI / 180, mitte: b.mitte, groesse: b.groesse }); else { kamera.breite = 1.12; kamera.az = (az ?? 24) * Math.PI / 180; }
       drehung = 0; tempo = 0; kipp = 0; start = performance.now(); u = 0; baueGeraete(); nochmal();
     },
     laufe(an) { anhalten = !an; if (an) start = performance.now() - (Math.acos(1 - 2 * u) / (2 * Math.PI)) * b.dauer * 1000; nochmal(); },

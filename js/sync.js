@@ -1,11 +1,10 @@
-// Abgleich mit dem privaten Repo: zentrale/dashboard-daten/*.json
-import { DATEIEN, LEER, hole, holeBasis, istOffen, uebernimm, kopie, pruefe, beiAenderung, geraet } from './speicher.js';
+// Abgleich mit dem privaten Repo: zentrale/gym-daten/*.json. Aus dashboard-daten/ wird nur gelesen.
+import { DATEIEN, LEER, hole, holeBasis, istOffen, uebernimm, kopie, pruefe, beiAenderung, geraet, setze } from './speicher.js';
 import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
-import { tresor, verschluessle, entschluessle, istHuelle } from './tresor.js';
-import { uebernimmGesundheit } from './gesundheit.js';
+import { tresor, gesundheitsTresor, verschluessle, entschluessle, istHuelle } from './tresor.js';
+import { auszug } from './athlytic.js';
 
-const ORDNER = 'dashboard-daten';
 /** art: 'aus' | 'laeuft' | 'gut' | 'fehler' | 'offline' */
 export let zustand = { art: schluessel() ? 'laeuft' : 'aus', text: '', zeit: geraet.hole('syncZeit') };
 const hoerer = new Set();
@@ -16,7 +15,7 @@ const melde = (art, text = '') => {
   hoerer.forEach(f => f(zustand));
 };
 
-const pfad = name => `/repos/${zentrale()}/contents/${ORDNER}${name ? `/${name}.json` : ''}`;
+const pfad = (ordner, name) => `/repos/${zentrale()}/contents/${ordner}${name ? `/${name}.json` : ''}`;
 const ref = () => '?ref=' + encodeURIComponent(zweig());
 
 /** Datei im Repo lesen. Kaputtes JSON wird gemeldet und nie überschrieben. */
@@ -26,8 +25,10 @@ async function lies(name, sha) {
   catch { throw new Error(`${name}.json ist kein gültiges JSON`); }
 }
 
-/** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Passwort bleiben sie auf dem Gerät. */
-const GEHEIM = new Set(['gym']);
+/** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Gym-Passwort bleiben sie auf dem Gerät. */
+export const GEHEIM = new Set(['training', 'inbox', 'trainer', 'athlytic']);
+/** Steht offen an der Hülle, damit der Claude-Auftrag ohne Entschlüsseln sieht, ob etwas wartet. Nur eine Zahl. */
+const aussen = (name, d) => (name === 'inbox' ? { offen: d.eintraege.filter(e => e.status === 'neu').length } : name === 'trainer' ? { offen: d.nachrichten.filter(e => e.von === 'ich' && !e.beantwortet).length } : {});
 
 async function gleicheAb(name, shaVonListe) {
   const geheim = GEHEIM.has(name);
@@ -35,28 +36,17 @@ async function gleicheAb(name, shaVonListe) {
   const merk = geraet.hole('sha', {});
   let sha = shaVonListe;
   for (let versuch = 0; ; versuch++) {
-    // Nichts Neues auf beiden Seiten
-    if (sha && sha === merk[name] && !istOffen(name)) return;
+    if (sha && sha === merk[name] && !istOffen(name)) return;     // nichts Neues auf beiden Seiten
     const vorher = kopie(hole(name));
     let fern = !sha ? null : sha === merk[name] && holeBasis(name) ? holeBasis(name) : await lies(name, sha), offenDa = false;
     if (geheim && istHuelle(fern)) fern = await entschluessle(name, fern);
-    else if (geheim && sha !== merk[name]) offenDa = true;     // liegt noch unverschlüsselt da (oder gar nicht): jetzt verschlüsselt schreiben
+    else if (geheim && fern && sha !== merk[name]) offenDa = true;     // liegt unverschlüsselt da: jetzt verschlüsselt schreiben
     const ergebnis = fern ? mische(holeBasis(name), vorher, pruefe(name, fern)) : vorher;
-    // Datei fehlt im Repo: nur anlegen, wenn hier schon etwas drinsteht
-    if (!fern && gleich(vorher, LEER[name]) && !geheim) return;
+    if (!fern && gleich(vorher, LEER[name])) return;
     if (!fern || offenDa || !gleich(ergebnis, fern)) {
-      try {
-        const a = await frage(pfad(name), {
-          methode: 'PUT',
-          daten: { message: `Dashboard-Sync: ${name}`, content: inBase64(JSON.stringify(geheim ? await verschluessle(name, ergebnis) : ergebnis, null, 2) + '\n'), branch: zweig(), ...(sha && { sha }) },
-        });
-        sha = a.content.sha;
-      } catch (e) {
-        // Jemand war schneller → neuen Stand holen und nochmal mischen
-        if (versuch < 3 && (e.status === 409 || e.status === 422)) {
-          sha = (await liste())[name];
-          continue;
-        }
+      try { sha = await schreibe(name, geheim ? await verschluessle(name, ergebnis, aussen(name, ergebnis)) : ergebnis, sha); }
+      catch (e) {
+        if (versuch < 3 && (e.status === 409 || e.status === 422)) { sha = (await liste('gym-daten'))[name]; continue; }     // jemand war schneller
         throw e;
       }
     }
@@ -65,17 +55,57 @@ async function gleicheAb(name, shaVonListe) {
     return;
   }
 }
+async function schreibe(name, inhalt, sha) {
+  const a = await frage(pfad('gym-daten', name), { methode: 'PUT', daten: { message: `Gym-Sync: ${name}`, content: inBase64(JSON.stringify(inhalt, null, 2) + '\n'), branch: zweig(), ...(sha && { sha }) } });
+  return a.content.sha;
+}
 
-async function liste() {
+async function liste(ordner) {
   try {
-    const l = await frage(pfad('') + ref());
+    const l = await frage(pfad(ordner) + ref());
     return Object.fromEntries(l.filter(d => d.type === 'file' && d.name.endsWith('.json')).map(d => [d.name.slice(0, -5), d.sha]));
   } catch (e) {
     if (e.status !== 404) throw e;
-    // Ordner gibt es noch nicht – oder der Schlüssel sieht das Repo nicht?
-    await frage(`/repos/${zentrale()}`);
+    await frage(`/repos/${zentrale()}`);     // Ordner fehlt noch – oder sieht der Schlüssel das Repo nicht?
     return {};
   }
+}
+
+/** Plan, Termine und Vorlagen des Dashboards, nur zum Lesen: { plan, termine, einstellungen } */
+export const dash = () => geraet.hole('dash', {});
+async function holeDashboard(da) {
+  const merk = geraet.hole('dashSha', {}), neu = { ...dash() };
+  let anders = false;
+  for (const n of ['plan', 'termine', 'einstellungen']) {
+    if (!da[n] || da[n] === merk[n]) continue;
+    const d = await lies(n, da[n]);
+    // Nur was die Gym-App braucht
+    neu[n] = n === 'plan' ? { bloecke: (d.bloecke ?? []).map(({ id, datum, start, ende, titel }) => ({ id, datum, start, ende, titel })) } : n === 'termine' ? { termine: (d.termine ?? []).map(({ id, datum, zeit, ende, titel }) => ({ id, datum, zeit, ende, titel })) } : { ferien: d.ferien ?? [], vorlagen: d.vorlagen ?? {}, name: d.profil?.name };
+    merk[n] = da[n]; anders = true;
+  }
+  if (anders) { geraet.setze('dash', neu); geraet.setze('dashSha', merk); hoerer.forEach(f => f(zustand, 'dash')); }
+  // Athlytic: entschlüsseln und eine Kopie mit dem Gym-Passwort sichern (über den normalen Abgleich)
+  if (gesundheitsTresor() && da.gesundheit && da.gesundheit !== merk.gesundheit) {
+    const h = await lies('gesundheit', da.gesundheit);
+    if (istHuelle(h)) {
+      const d = await entschluessle('gesundheit', h, gesundheitsTresor(), 'gesundheit'), t = auszug(d.tage);
+      const { geaendert, ...alt } = hole('athlytic').tage ?? {};
+      if (!gleich(alt, t)) setze('athlytic', 'tage', t);
+      geraet.setze('dashSha', { ...geraet.hole('dashSha', {}), gesundheit: da.gesundheit });
+    }
+  }
+}
+
+/** Kurze Zahlen ohne Gesundheitswerte für den Trainer im Claude-Projekt. app.js liefert sie. */
+let standVon = null;
+export const liefereStand = f => { standVon = f; };
+async function schreibeStand(sha) {
+  const s = standVon?.();
+  if (!s) return;
+  const neu = JSON.stringify(s);
+  if (neu === geraet.hole('standText')) return;
+  await schreibe('stand', s, sha);
+  geraet.setze('standText', neu);
 }
 
 export const fehlerText = e =>
@@ -90,15 +120,12 @@ export function gleicheAlles() {
   if (laeuft) { nochmal = true; return laeuft; }
   laeuft = (async () => {
     melde('laeuft');
-    const fehler = [];
+    const fehler = [], versuche = async f => { try { await f(); } catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); } };
     try {
-      const da = await liste();
-      for (const n of DATEIEN) {
-        try { await gleicheAb(n, da[n]); }
-        catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
-      }
-      try { await uebernimmGesundheit(da.gesundheit, () => lies('gesundheit', da.gesundheit)); }
-      catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
+      const [da, dd] = await Promise.all([liste('gym-daten'), liste('dashboard-daten')]);
+      await versuche(() => holeDashboard(dd));
+      for (const n of DATEIEN) await versuche(() => gleicheAb(n, da[n]));
+      await versuche(() => schreibeStand(da.stand));
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');
     } catch (e) { melde(e instanceof TypeError ? 'offline' : 'fehler', fehlerText(e)); }
   })().finally(() => {
@@ -108,16 +135,20 @@ export function gleicheAlles() {
   return laeuft;
 }
 
-/** Liegt schon etwas Verschlüsseltes in der Zentrale? null = nein, true/false = Schlüssel passt / passt nicht. */
+/** Liegt schon etwas Verschlüsseltes da? null = nein, true/false = Schlüssel passt / passt nicht. */
 export async function pruefeTresor(t) {
-  const da = await liste();
-  for (const n of ['gym', 'gesundheit']) {
+  const da = await liste('gym-daten');
+  for (const n of GEHEIM) {
     const h = da[n] && await lies(n, da[n]);
     if (istHuelle(h)) try { await entschluessle(n, h, t); return true; } catch { return false; }
   }
   return null;
 }
-
+export async function pruefeGesundheit(t) {
+  const da = await liste('dashboard-daten'), h = da.gesundheit && await lies('gesundheit', da.gesundheit);
+  if (!istHuelle(h)) return null;
+  try { await entschluessle('gesundheit', h, t, 'gesundheit'); return true; } catch { return false; }
+}
 /** Schlüssel ausprobieren, bevor er gespeichert wird. */
 export async function pruefeSchluessel(t, repo = zentrale()) {
   const r = await frage(`/repos/${repo}`, { mit: t });
@@ -130,7 +161,7 @@ export function starteSync() {
   beiAenderung((_, quelle) => {
     if (quelle !== 'hier' || !schluessel()) return;
     clearTimeout(uhr);
-    uhr = setTimeout(gleicheAlles, 4000);   // kurz sammeln, damit nicht jeder Haken ein Commit wird
+    uhr = setTimeout(gleicheAlles, 4000);   // kurz sammeln, damit nicht jeder Satz ein Commit wird
   });
   setInterval(() => { if (!document.hidden) gleicheAlles(); }, 5 * 60e3);
   let zuletzt = Date.now();

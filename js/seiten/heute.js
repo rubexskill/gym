@@ -1,0 +1,136 @@
+// Seite „Heute“: Woche, Training des Tages, Tagesform, Übungen, Muskeln, Vorschläge.
+import { $, html, zeige, ICON, PFEIL } from '../hilfe.js';
+import { aktionen } from '../akt.js';
+import { blatt, menue, meldung } from '../blatt.js';
+import { figur, ring, tagArt, AMPEL } from '../bausteine.js';
+import { uebung, bereiche } from '../uebungen.js';
+import { kg, zielText, kuerze, dauer, balance } from '../logik.js';
+import { grund, tagName, istBeine } from '../planer.js';
+import { tipp, stunden } from '../athlytic.js';
+import { TAGE, datumVon, langesDatum, plusTage, kurzZeit, montag, tageBis } from '../zeit.js';
+import * as S from '../stand.js';
+import { zeichneKoerper } from '../koerperkarte.js';
+import { laeuft, starte, setzeFort } from '../einheit.js';
+import { zeigeUebung } from '../uebungsblatt.js';
+import { schluessel } from '../github.js';
+import { zeichneFuss } from '../einstellungen.js';
+import { ratListe } from './rat.js';
+
+/** Der Tag, der gerade angesehen wird (Wochenleiste). */
+let gewaehlt = null;
+const tagJetzt = () => (gewaehlt && gewaehlt >= montag(S.heute()) ? gewaehlt : S.heute());
+
+const plusZeichen = { steigern: ICON.auf, halten: ICON.gleich, senken: ICON.ab, neu: ICON.plus, entlastung: ICON.gleich };
+export const ratMarke = (r, u) => html`<span class="marke ${r.art}">${plusZeichen[r.art]}<span>${u.art === 'gewicht' ? `${kg(r.kg)} kg` : u.art === 'zeit' ? `${r.wdh} s` : `${r.wdh}×`}</span></span>`;
+
+function kopf() {
+  const s = S.serie();
+  zeige($('#h-kopf'), html`<div><p class="datum">${langesDatum(datumVon(S.heute()))}</p><h1>${gewaehlt && gewaehlt !== S.heute() ? tagName(gewaehlt, S.heute()) : 'Heute'}</h1></div>
+    <div class="kopfrechts">${s.wochen || s.dieseWoche ? html`<button class="serie" data-akt="zuSerie" aria-label="${s.wochen} Wochen in Folge">${ICON.flamme}<b>${s.wochen}</b></button>` : ''}
+    <button class="rund glas" data-akt="einstellungen" aria-label="Einstellungen">${ICON.zahnrad}</button></div>`);
+}
+function wochenleiste() {
+  const h = S.heute(), an = tagJetzt();
+  zeige($('#h-woche'), html`<div class="woche">${S.woche(h).map(x => { const a = tagArt(x, S.getanAm(x.datum)); return html`<button class="wtag ${a.k} ${x.datum === h ? 'heute' : ''}" data-akt="tagWahl" data-tag="${x.datum}" aria-pressed="${x.datum === an ? 'true' : 'false'}" aria-label="${tagName(x.datum, h)}: ${a.t || 'frei'}"><small>${TAGE[datumVon(x.datum).getDay()]}</small><span class="wkreis">${a.i || html`<i></i>`}</span><em class="eine">${a.t}</em></button>`; })}</div>`);
+}
+
+function held(x) {
+  const el = $('#h-held'), h = S.heute(), heute = x.datum === h, wann = heute ? 'Heute' : tagName(x.datum, h), l = laeuft();
+  const getan = S.getanAm(x.datum), e = x.einheit, sp = x.sport[0];
+  el.dataset.art = getan.kraft.length ? 'getan' : e ? 'kraft' : sp ? 'sport' : 'frei';
+  if (getan.kraft.length) {
+    const g = getan.kraft.at(-1);
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2>${g.name}</h2><p class="unter">${g.min ? `${g.min} Min · ` : ''}${g.uebungen.length} Übungen</p>
+      <div class="knoepfe"><button class="knopf zweit" data-akt="einheitZeigen" data-id="${g.id}">Ansehen</button></div></div>${figur(g.uebungen[0]?.uebung, 'heldbild')}`);
+  }
+  if (e) {
+    const u = S.uebungenVon(e, x.datum), warum = grund(x, S.sport);
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2>${e.name}</h2><p class="unter">${u.length} Übungen · ca. ${dauer(u)} Min</p>
+      <p class="chips">${bereiche(e.uebungen.map(y => y.uebung)).map(b => html`<span>${b}</span>`)}</p>
+      ${warum ? html`<p class="warum">${warum}</p>` : ''}
+      <div class="knoepfe">${l ? html`<button class="knopf gruen" data-akt="weiter">Weiter</button>` : html`<button class="knopf gruen" data-akt="los" data-tag="${x.datum}">${ICON.spielen}Los geht's</button>`}<button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur(e.bild ?? u.find(y => uebung(y.uebung).muster)?.uebung ?? u[0]?.uebung, 'heldbild')}`);
+  }
+  if (sp) return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${sp.zeit ? ` · ${kurzZeit(sp.zeit)} Uhr` : ''}</p><h2>${sp.spiel ? sp.titel : sp.art}</h2><p class="unter">${sp.spiel ? 'Spieltag' : `${sp.min} Min Training`}</p><p class="warum">${grund(x, S.sport)}</p>
+      <div class="knoepfe"><button class="knopf zweit" data-akt="sportWarm">Aufwärmen</button><button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur(sp.art === 'Hockey' ? 'seitspruenge' : 'box_jumps', 'heldbild')}`);
+  const n = S.woche(h).find(y => y.datum > x.datum && y.einheit) ?? S.woche(plusTage(h, 7)).find(y => y.einheit);
+  return zeige(el, html`<div class="heldtext"><p class="titel">${wann}</p><h2>Pause</h2><p class="unter">${n ? `Weiter geht es ${tagName(n.datum, h) === 'Morgen' ? 'morgen' : 'am ' + tagName(n.datum, h)} mit ${n.einheit.name}.` : 'Erholung gehört zum Plan.'}</p><p class="warum">${grund(x, S.sport)}</p>
+      <div class="knoepfe"><button class="knopf zweit" data-akt="sportWarm">Etwas dehnen</button><button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur('katze_kuh', 'heldbild')}`);
+}
+
+function form(x) {
+  const l = S.lage(), t = tipp(l, { einheit: x.einheit, sportHeute: x.sport, sportMorgen: S.sport(plusTage(x.datum, 1)), entlastung: S.istEntlastung(x.datum) }), c = S.claudeTipp();
+  const last = l?.reihe.slice(-14) ?? [];
+  zeige($('#h-form'), html`<div class="kopfzeile"><h2 class="titel">Tagesform</h2>${l ? html`<small class="neben">${l.frisch ? 'Athlytic' : `Stand ${tagName(l.datum, S.heute()).toLowerCase()}`}</small>` : ''}</div>
+    ${l ? html`<button class="formringe" data-akt="formMehr">
+      <span class="formwert">${ring(l.erholung == null ? null : l.erholung / 100, AMPEL[t.stufe] ?? 'var(--gruen)', { innen: html`<b>${l.erholung ?? '–'}</b>` })}<small>Erholung</small></span>
+      <span class="formwert">${ring(l.schlaf == null ? null : l.schlaf / 100, 'var(--hellblau)', { innen: html`<b>${l.schlafMin != null ? stunden(l.schlafMin) : l.schlaf ?? '–'}</b>` })}<small>Schlaf</small></span>
+      <span class="formwert">${ring(l.gestern == null ? null : l.gestern / 10, 'var(--lila)', { innen: html`<b>${l.gestern == null ? '–' : kg(l.gestern)}</b>` })}<small>Last gestern</small></span></button>
+      <div class="lastreihe" aria-hidden="true">${last.map(y => html`<i style="height:${y.wert == null ? 4 : Math.min(100, Math.max(6, y.wert * 10))}%" class="${y.wert == null ? 'leer' : y.t === S.heute() ? 'heute' : ''}"></i>`)}</div>` : ''}
+    <div class="tipp-text"><b>${t.titel}</b><p>${c ? c.text : t.text}</p></div>
+    ${!l && schluessel() ? html`<button class="textknopf" data-akt="einstellungen">Athlytic verbinden ${PFEIL}</button>` : ''}`);
+}
+
+function liste(x) {
+  const el = $('#h-liste'), e = x.einheit;
+  el.hidden = !e || !!S.getanAm(x.datum).kraft.length;
+  if (el.hidden) return zeige(el, '');
+  const u = S.uebungenVon(e, x.datum);
+  zeige(el, html`<div class="kopfzeile"><h2 class="titel">Übungen</h2><button class="textknopf gross" data-akt="einheitBearbeiten" data-id="${e.id}">Bearbeiten</button></div>
+    <div class="ueliste">${u.map((y, i) => { const v = uebung(y.uebung), r = S.naechstesMal(y.uebung, y.wdh); return html`<button class="uezeile" data-akt="uebungZeigen" data-id="${y.uebung}" data-wdh="${y.wdh.join('-')}"><span class="uebild">${figur(y.uebung)}</span><span class="uetext"><b class="eine">${v.name}</b><small>${y.saetze} × ${zielText(v, y.wdh)}${y.super ? html` · <em>Supersatz</em>` : ''}</small></span>${ratMarke(r, v)}</button>`; })}</div>`);
+}
+
+function verbinden() { return schluessel() ? '' : html`<div class="einladung"><b>Mit der Zentrale verbinden</b><p>Dann kennt die App dein Hockey, deine Tagesform und sichert alles.</p><button class="knopf blau" data-akt="einstellungen">Einrichten</button></div>`; }
+function rat() {
+  const el = $('#h-rat'), l = S.vorschlaege(), von = plusTage(S.heute(), -6), b = balance(S.einheiten(), von), max = Math.max(9, ...Object.values(b));
+  zeige(el, html`${verbinden()}${l.length ? html`<div class="kopfzeile"><h2 class="titel">Vorschläge</h2></div>${ratListe(l.slice(0, 2))}${l.length > 2 ? html`<button class="textknopf" data-akt="geheZu" data-wert="fortschritt">Alle ${l.length} ansehen ${PFEIL}</button>` : ''}` : ''}
+    <div class="kopfzeile"><h2 class="titel">Letzte 7 Tage</h2><small class="neben">Sätze</small></div>
+    <div class="balken">${Object.entries(b).map(([k, n]) => html`<div><span>${k}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n}</b></div>`)}</div>`);
+}
+
+export function zeichne() {
+  const x = S.woche(tagJetzt()).find(y => y.datum === tagJetzt()) ?? S.tagPlan();
+  kopf(); wochenleiste(); held(x); form(S.tagPlan()); liste(x); rat(); zeichneFuss($('#h-fuss'));
+  zeichneKoerper($('#h-koerper'), 'heute');
+  setzeFort($('#h-laeuft'));
+}
+
+aktionen.tagWahl = b => { gewaehlt = b.dataset.tag === S.heute() ? null : b.dataset.tag; zeichne(); };
+export const zurueckAufHeute = () => { gewaehlt = null; };
+aktionen.los = b => { const x = S.woche(b.dataset.tag).find(y => y.datum === b.dataset.tag); starte(x.einheit); };
+aktionen.uebungZeigen = b => zeigeUebung(b.dataset.id, { wdh: b.dataset.wdh?.split('-').map(Number) });
+
+/** „Mehr“ an einem Tag: kürzer, andere Einheit, frei, Sport fällt aus. */
+aktionen.tagMenue = b => {
+  const t = b.dataset.tag, x = S.woche(t).find(y => y.datum === t), r = b.getBoundingClientRect(), e = x.einheit;
+  menue(r.left, r.bottom + 8, tagName(t, S.heute()), [
+    e && { text: 'Kürzer (30 Min)', tu: () => { const k = kuerze(S.uebungenVon(e, t)); starte({ ...e, uebungen: k }, { kurz: true }); } },
+    { text: e ? 'Andere Einheit' : 'Trotzdem Kraft trainieren', tu: () => waehleEinheit(t) },
+    e && { text: 'Heute frei machen'.replace('Heute', tagName(t, S.heute())), tu: () => { S.legeTag(t, 'frei'); meldung('Der Plan rückt zurecht', { text: 'Rückgängig', tu: () => S.legeTag(t, null) }); } },
+    x.fest && { text: 'Wieder automatisch planen', tu: () => S.legeTag(t, null) },
+    x.sport.length && { text: `${x.sport[0].spiel ? 'Spiel' : x.sport[0].art} fällt aus`, tu: () => faelltAus(t, x.sport[0]) },
+    { text: 'Freies Training starten', tu: () => starte({ id: '', name: 'Freies Training', uebungen: [] }) },
+  ].filter(Boolean));
+};
+export function faelltAus(t, s) {
+  if (s.quelle === 'app') { const zurueck = S.entferne('plan', 'spiele', s.id); return meldung('Spiel entfernt', { text: 'Rückgängig', tu: zurueck }); }
+  const n = S.speichere('training', 'sport', { datum: t, art: s.art, faellt: true });
+  meldung('Notiert. Der Plan rückt zurecht', { text: 'Rückgängig', tu: () => S.entferne('training', 'sport', n.id) });
+}
+function waehleEinheit(t) {
+  const morgen = S.sport(plusTage(t, 1)).length > 0;
+  const b = blatt({ titel: 'Einheit wählen', abbruch: true, inhalt: html`<div class="gruppe">${S.plan().einheiten.map(e => html`<button class="gzl bildzl" data-id="${e.id}"><span class="uebild">${figur(e.bild ?? e.uebungen[0]?.uebung)}</span><span class="links">${e.name}<small>${morgen && istBeine(e) ? 'Morgen ist Sport – lieber nicht schwer' : bereiche(e.uebungen.map(x => x.uebung)).join(', ')}</small></span>${PFEIL}</button>`)}</div>` });
+  b.el.addEventListener('click', ev => { const z = ev.target.closest('[data-id]'); if (z) { b.zu(); S.legeTag(t, z.dataset.id); } });
+}
+/** Mehr zur Tagesform: Verlauf der Last in Worten. */
+aktionen.formMehr = () => {
+  const l = S.lage();
+  blatt({ titel: 'Tagesform', inhalt: html`<div class="gruppe">
+      <div class="gzl"><span class="links">Erholung<small>${l.geschaetzt ? 'Geschätzt aus Schlaf und Last' : 'Aus Athlytic'}</small></span><b>${l.erholung == null ? '–' : l.erholung + ' %'}</b></div>
+      <div class="gzl"><span class="links">Schlaf</span><b>${l.schlafMin == null ? '–' : stunden(l.schlafMin) + ' Std'}</b></div>
+      <div class="gzl"><span class="links">Last gestern<small>0 = nichts, 10 = alles gegeben</small></span><b>${l.gestern == null ? '–' : kg(l.gestern)}</b></div>
+      ${l.ziel ? html`<div class="gzl"><span class="links">Empfohlene Last heute</span><b>${l.ziel.map(kg).join('–')}</b></div>` : ''}
+      <div class="gzl"><span class="links">Diese Woche gegen den Monat<small>${l.verhaeltnis == null ? 'Braucht zwei Wochen Daten' : l.verhaeltnis >= 1.3 ? 'Deutlich mehr als sonst. Nicht noch drauflegen.' : l.verhaeltnis <= .8 ? 'Weniger als sonst. Da ist Platz.' : 'Im normalen Bereich.'}</small></span><b>${l.verhaeltnis == null ? '–' : Math.round(l.verhaeltnis * 100) + ' %'}</b></div></div>
+      <h3>Last der letzten 4 Wochen</h3><div class="lastreihe gross">${l.reihe.map(y => html`<i style="height:${y.wert == null ? 3 : Math.min(100, Math.max(5, y.wert * 10))}%" class="${y.wert == null ? 'leer' : y.t === S.heute() ? 'heute' : ''}"></i>`)}</div>
+      <p class="hinweis">Diese Werte liegen nur auf deinen Geräten und verschlüsselt in der Zentrale. Sie ersetzen keinen Arzt. Wenn etwas weh tut, mach Pause.</p>` });
+};
+export const inTagen = t => tageBis(t, S.heute());
