@@ -53,6 +53,6 @@ if __name__ == '__main__':
             else:
                 qs = [quat(a[4]) for a in alle]; ge.append(['b', f[1], rd(f[2]), wert(3), rd(qs[0]) if fest(qs) else rd(glatt(qs))])
         mi, gr = ausschnitt(d, sk, id)
-        B[id] = dict(az=inf['az'], hoch=inf['hoch'], dauer=inf['dauer'], bild=inf['bild'], mitte=[round(float(x), 3) for x in mi], groesse=round(float(gr), 3), q=b64(np.round(Q * 32767).astype('<i2')), p=b64(np.round(np.array(P) * 10000).astype('<i2')), geraete=ge)
+        B[id] = dict(**({'ablauf': inf['ablauf']} if inf.get('ablauf', 'pendel') != 'pendel' else {}), az=inf['az'], hoch=inf['hoch'], dauer=inf['dauer'], bild=inf['bild'], mitte=[round(float(x), 3) for x in mi], groesse=round(float(gr), 3), q=b64(np.round(Q * 32767).astype('<i2')), p=b64(np.round(np.array(P) * 10000).astype('<i2')), geraete=ge)
     json.dump(dict(bilder=BILDER, knochen=sk.namen, ruhe=[[round(float(x), 4) for x in h] for h in sk.H], gruppen=GRUPPEN, uebungen=B), open(f'{aus}/bewegungen.json', 'w'), separators=(',', ':'))
     print(n, len(T))

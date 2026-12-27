@@ -66,13 +66,13 @@ class Haltung:
     def beinfrei(s, se, fuss, knie=(0, -1, 0), beuge=0):
         """Fuß in der Luft: folgt dem Schienbein. beuge: Zehen strecken (+)."""
         s.bein(se, fuss, knie); c = s.R[s.sk.i['calf_' + se]]; f = c @ dreh(X, beuge); s.setze('foot_' + se, f, s.p[s.sk.i['foot_' + se]]); s.folge('ball_' + se, f); return s
-    def arm(s, se, griff, achse, ellbogen, faust=1., hoch=None, vor=None, offen=None, knick=0):
-        """griff: Mitte der Stange in der Hand. achse: vom kleinen Finger zum Daumen. ellbogen: wohin der Ellbogen zeigt.
+    def arm(s, se, griff, achse, ellbogen, faust=1., hoch=None, vor=None, offen=None, knick=0, ruhig=False):
+        """ruhig: für Griffe fast in Richtung des Unterarms (Hockeyschläger) gedämpft annähern, sonst rutscht die Hand daneben. griff: Mitte der Stange in der Hand. achse: vom kleinen Finger zum Daumen. ellbogen: wohin der Ellbogen zeigt.
         offen=(richtung, handfläche): flache Hand, z. B. auf dem Boden; griff ist dann der Handballen."""
         sk = s.sk; v = 1 if se == 'l' else -1; H = sk.hand[se]; griff = np.asarray(griff, float); achse = ein(achse) if achse is not None else None
         u, l, h = (f'{n}_{se}' for n in ('upperarm', 'lowerarm', 'hand')); n0 = ein(np.cross(ein(sk[l] - sk[u]), ein(sk[h] - sk[l])))
         f = ein(griff - s.p[sk.i[u]])
-        for runde in range(6):
+        for runde in range(60 if ruhig else 6):
             r = s.brust.T @ ein(griff - s.brust @ np.array([v * .19, 0, 0]) - s.p[sk.i['clavicle_' + se]])
             steig = np.degrees(np.arcsin(np.clip(ein(s.R[sk.i[u]] @ ein(sk[l] - sk[u]) if runde else griff - s.p[sk.i[u]]) @ (s.brust @ Z), -1, 1)))
             ho = hoch if hoch is not None else np.clip((steig + 35) * .30, -2, 34); vo = vor if vor is not None else np.clip(-r[1] * 14, -14, 14)
@@ -85,7 +85,8 @@ class Haltung:
                 if knick: f = dreh(a, knick * v) @ f; p = np.cross(f, a) * np.sign(np.dot(np.cross(H['f'], H['a']), H['p']))
                 ziel = griff - f * (H['lang'] * .93) - p * .026
             en, R2 = s._kette(u, l, h, ziel, ellbogen, n0)
-            if offen is None: f = ein(en - s.p[sk.i[l]])
+            if offen is None and ruhig: f = ein(f * .8 + ein(en - s.p[sk.i[l]]) * .2) if runde < 59 else f
+            elif offen is None: f = ein(en - s.p[sk.i[l]])
         if offen is None: f = ein(f - f @ a * a); f = dreh(a, knick * v) @ f if knick else f; p = np.cross(f, a) * np.sign(np.dot(np.cross(H['f'], H['a']), H['p']))
         Rh = np.stack([f, a, p], 1) @ H['R'].T
         # Unterarm dreht zur Hälfte mit der Hand mit

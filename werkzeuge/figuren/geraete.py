@@ -42,3 +42,9 @@ def stange(z, y=0, breite=1.25, pfosten=True):
     if pfosten: aus += [box('gestell', (.07, .07, z + .06), (s * breite / 2, y, (z + .06) / 2)) for s in (-1, 1)]
     return aus
 def matte(l=1.9, b=.66, y=0): return [box('matte', (b, l, .014), (0, y, -.007))]
+def schlaeger(oben, kopf, vorn=-Y):
+    """Hockeyschläger: Griffende, unteres Schaftende, wohin die Keule zeigt. Der Haken ist ein Halbkreis aus kurzen Stücken."""
+    o, k = v(oben, float), v(kopf, float); d = ein(k - o); w = v(vorn, float); w = ein(w - w @ d * d); r = .046; m = k + w * r
+    p = [m - w * r * np.cos(t) + d * r * np.sin(t) for t in np.radians((0, 38, 76, 114, 152, 186))]; g = o + d * .34
+    return [zyl('schlaegergriff', .0165, o, g), zyl('schlaeger', .0135, g, k), kugel('schlaegergriff', .0175, o)] + [zyl('schlaeger', .0155, a, b) for a, b in zip(p[:-1], p[1:])] + [kugel('schlaeger', .0155, q) for q in p]
+def hockeyball(m): return [kugel('hockeyball', .038, m)]

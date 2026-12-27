@@ -134,7 +134,7 @@ function kasten(g, k) {
   for (const z of [0, br.length - 1]) for (let i = 1; i + 1 < m; i++) I.push(z * m, z * m + i, z * m + i + 1);
   return [o, N, I];
 }
-const STOFF = { stahl: [[.55, .56, .60], 60, 1], scheibe: [[.026, .027, .032], 22, 0], scheibenring: [[.075, .077, .085], 24, 0], polster: [[.036, .037, .044], 16, 0], gestell: [[.11, .113, .125], 28, .4], seil: [[.09, .09, .10], 14, 0], griff: [[.04, .04, .045], 14, 0], holz: [[.17, .125, .085], 14, 0], ball: [[.05, .051, .06], 14, 0], matte: [[.042, .047, .062], 6, 0], band: [[.62, .22, .04], 14, 0] };
+const STOFF = { stahl: [[.55, .56, .60], 60, 1], scheibe: [[.026, .027, .032], 22, 0], scheibenring: [[.075, .077, .085], 24, 0], polster: [[.036, .037, .044], 16, 0], gestell: [[.11, .113, .125], 28, .4], seil: [[.09, .09, .10], 14, 0], griff: [[.04, .04, .045], 14, 0], holz: [[.17, .125, .085], 14, 0], ball: [[.05, .051, .06], 14, 0], matte: [[.042, .047, .062], 6, 0], band: [[.62, .22, .04], 14, 0], schlaeger: [[.46, .48, .53], 40, 0], schlaegergriff: [[.03, .17, .50], 16, 0], hockeyball: [[.72, .72, .70], 40, 0] };
 
 /** Farben für die Muskeln, in linearen Werten. */
 export const GLUT = { gruen: [.030, .82, .16], gruen2: [.022, .27, .085], orange: [1.0, .36, .03], blau: [.05, .38, 1.0], rot: [1.0, .13, .08] };

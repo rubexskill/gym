@@ -4,9 +4,10 @@ import numpy as np, bpy
 from mathutils import Vector, Matrix
 from pose import Skelett, haut, dreh, ein
 from bewegungen import U
+import hockey
 from muskeln import GRUPPEN
 hier = os.path.dirname(os.path.abspath(__file__))
-MAT = dict(stahl=((.62, .63, .66), .28, 1), scheibe=((.030, .031, .036), .50, 0), scheibenring=((.085, .087, .095), .45, 0), polster=((.040, .041, .048), .55, 0), gestell=((.13, .133, .145), .42, .5), seil=((.10, .10, .11), .5, 0), griff=((.045, .045, .05), .6, 0), holz=((.20, .15, .105), .6, 0), ball=((.055, .056, .065), .6, 0), matte=((.050, .055, .072), .8, 0), band=((.75, .28, .05), .5, 0))
+MAT = dict(stahl=((.62, .63, .66), .28, 1), scheibe=((.030, .031, .036), .50, 0), scheibenring=((.085, .087, .095), .45, 0), polster=((.040, .041, .048), .55, 0), gestell=((.13, .133, .145), .42, .5), seil=((.10, .10, .11), .5, 0), griff=((.045, .045, .05), .6, 0), holz=((.20, .15, .105), .6, 0), ball=((.055, .056, .065), .6, 0), matte=((.050, .055, .072), .8, 0), band=((.75, .28, .05), .5, 0), schlaeger=((.62, .64, .68), .35, 0), schlaegergriff=((.05, .30, .75), .6, 0), hockeyball=((.90, .90, .88), .4, 0))
 def lade(npz):
     d = np.load(npz); return d, Skelett(d['namen'], d['kopf'], d['ende'], d['eltern'])
 def material(name, farbe, rau, metall):
@@ -57,12 +58,13 @@ def ausschnitt(d, sk, id):
     for u in (0, .5, 1):
         h, ger = inf['fn'](sk, u); R, p = h.fertig(); P.append(haut(d['V'][::9], d['W'][::9], sk.H, R, p))
         for x in ger:
-            if x[1] in ('scheibe', 'polster', 'griff', 'ball', 'holz') and x[0] != 'zyl': P.append(np.clip(np.atleast_2d(x[3]), -.9, 2.0))
+            if x[1] in ('scheibe', 'polster', 'griff', 'ball', 'holz', 'hockeyball', 'schlaeger') and x[0] != 'zyl': P.append(np.clip(np.atleast_2d(x[3]), -2.1 if id.startswith('hockey_') else -.9, 2.0))
+            if x[1] in ('hockeyball', 'schlaeger') and x[0] == 'kugel': P.append(np.atleast_2d(x[3]) - [0, 0, .11])
             if x[0] == 'zyl' and x[1] == 'scheibe': P.append(np.clip(np.stack([x[3], x[4]]), -.80, 2.2) + [0, 0, x[2] * .8]); P.append(np.clip(np.stack([x[3], x[4]]), -.80, 2.2) - [0, 0, x[2] * .8])
             if x[0] == 'zyl' and x[1] == 'stahl' and id in ('klimmzuege', 'beinheben'): P.append(np.clip(np.stack([x[3], x[4]]), -.5, 2.4))
     P = np.vstack(P); a, c = P @ q, P @ o; mi = q * (a.max() + a.min()) / 2 + o * (c.max() + c.min()) / 2 + b * (P @ b).mean(); return mi, max(np.ptp(a), np.ptp(c)) * 1.13 * inf['zoom']
 if __name__ == '__main__':
-    d, sk = lade(sys.argv[1]); aus, art = sys.argv[2:4]; ids = sys.argv[4:] or list(U); os.makedirs(aus, exist_ok=True); fertig = art == 'fertig'
+    d, sk = lade(sys.argv[1]); aus, art = sys.argv[2:4]; ids = sys.argv[4:] or [x for x in U if not x.startswith('hockey_')]; os.makedirs(aus, exist_ok=True); fertig = art == 'fertig'
     ub = {x['id']: x for x in json.load(open(f'{hier}/../../daten/uebungen.json'))['uebungen']} if os.path.exists(f'{hier}/../../daten/uebungen.json') else {}
     for id in ids:
         ra = ausschnitt(d, sk, id); mu = ub.get(id, {}).get('muskeln', {})
