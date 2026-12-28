@@ -3,7 +3,7 @@
 Version 3. Bauauftrag (v1), Feedback vom 27.12. (v2) und die Politur aus der Nacht sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
 
 ## Politur (Version 3)
-Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von iPhone 15/16, iPhone SE und iPad Pro 11 als Home-Bildschirm-App.
+Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von iPhone 15/16, iPhone SE und iPad Pro 11 und 13 (hoch und quer) als Home-Bildschirm-App.
 
 | | Vorher | Nachher |
 |---|---|---|
@@ -17,6 +17,9 @@ Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von
 | Bearbeiten | „Minuten“ brach Buchstabe für Buchstabe um | Eigene Zeile |
 | Lange Namen | Ragten aus Kacheln, der Titel lief über acht Zeilen | Sauber getrennt, höchstens zwei bis drei Zeilen |
 | iPad hochkant | „Dauerlauf“ ragte aus der Kachel, Lücke unter den Übungen | Zwei Kacheln nebeneinander, keine Lücke |
+| iPad 13 Zoll hochkant | Drei enge Spalten, „Last gestern“ am Rand | Zwei Spalten mit Luft |
+| Leere App | Großes leeres Diagramm, Flamme bei null, „Abstand zum nächsten Spiel“ ohne Spiel | Ruhiger Hinweis, passende Gründe |
+| Trainingsbalken | Kleine blaue Punkte bei Supersätzen | Die zwei Übungen sitzen eng beieinander |
 | Trainer-Chat | Nachrichten oben hart abgeschnitten | Laufen weich aus |
 | Übungsblatt | „Mit dem Finger drehen“ lag unlesbar auf dem Gerät | Eigener Untergrund |
 | Meldungen | Lagen hinter der Tastatur | Stehen darüber |

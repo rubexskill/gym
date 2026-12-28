@@ -123,7 +123,7 @@ svg{display:block}.pfeil{color:var(--pfeil);font-weight:400}
 @keyframes hochganz{from{transform:translate3d(0,100%,0)}}@keyframes runterganz{to{transform:translate3d(0,100%,0)}}
 .eh{height:100%;display:flex;flex-direction:column;padding:calc(var(--oben) + 6px) 0 0;background:radial-gradient(560px 420px at 50% 16%,rgba(48,209,88,.13),transparent 72%)}
 .eh-kopf{display:flex;align-items:center;gap:10px;padding:0 14px;flex:none}.eh-titel{flex:1;min-width:0;min-height:44px;text-align:center;display:flex;flex-direction:column;justify-content:center;line-height:1.2}.eh-titel b{font-size:17px;font-weight:650}.eh-titel small{font-size:13px;color:var(--grau2)}
-.eh-balken{display:flex;gap:4px;padding:2px 16px 0;flex:none}.eh-balken button{flex:1;height:28px;display:flex;align-items:center;position:relative}.eh-balken button.paar::after{content:"";position:absolute;right:-4px;width:4px;height:2px;background:#5EB0FF}
+.eh-balken{display:flex;gap:4px;padding:2px 16px 0;flex:none}.eh-balken button{flex:1;height:28px;display:flex;align-items:center;position:relative}.eh-balken .paar{margin-right:-2.5px}.eh-balken .paar i{border-radius:9px 2px 2px 9px}.eh-balken .paar+button i{border-radius:2px 9px 9px 2px}
 .eh-balken i{width:100%;height:5px;border-radius:9px;background:linear-gradient(90deg,var(--gruen) calc(var(--v)*100%),rgba(255,255,255,.15) 0)}.eh-balken .an i{height:8px;box-shadow:0 0 0 1.5px rgba(255,255,255,.32)}
 .eh-mitte{flex:1;min-height:0;display:flex;flex-direction:column}
 .eh-buehne{position:relative;flex:0 1 262px;min-height:150px}.eh-bild,.eh-3d{position:absolute;inset:0;width:100%;height:100%;transition:opacity .35s}.eh-bild .fig{height:100%;width:auto;margin:0 auto}.eh-3d{opacity:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}.drei .eh-3d{opacity:1}.drei .eh-bild{opacity:0}
@@ -269,8 +269,8 @@ svg{display:block}.pfeil{color:var(--pfeil);font-weight:400}
   #trainer .chat,#trainer .schreiben{width:min(760px,100%);margin-inline:auto}
   .eh-kopf,.eh-balken{padding-inline:28px}
 }
-@media (min-width:700px) and (max-width:999.9px){#heute:not([hidden]){grid-template-areas:"kopf kopf" "lauf lauf" "woche woche" "held form" "liste koerper" "rat koerper" "fuss fuss"}#h-kopf{grid-area:kopf}#h-laeuft{grid-area:lauf}#h-woche{grid-area:woche}#h-held{grid-area:held}#h-form{grid-area:form}#h-koerper{grid-area:koerper}#h-liste{grid-area:liste}#h-rat{grid-area:rat}#h-fuss{grid-area:fuss}}
-@media (min-width:1000px){
+@media (min-width:700px) and (max-width:1099.9px){#heute:not([hidden]){grid-template-areas:"kopf kopf" "lauf lauf" "woche woche" "held form" "liste koerper" "rat koerper" "fuss fuss"}#h-kopf{grid-area:kopf}#h-laeuft{grid-area:lauf}#h-woche{grid-area:woche}#h-held{grid-area:held}#h-form{grid-area:form}#h-koerper{grid-area:koerper}#h-liste{grid-area:liste}#h-rat{grid-area:rat}#h-fuss{grid-area:fuss}}
+@media (min-width:1100px){
   .einheiten{grid-template-columns:repeat(3,1fr)}
   #heute:not([hidden]){grid-template-columns:minmax(0,1.32fr) minmax(0,1fr) minmax(0,1.02fr);grid-template-areas:"kopf kopf kopf" "lauf lauf lauf" "woche woche woche" "held form koerper" "liste rat koerper" "fuss fuss fuss"}
   #h-kopf{grid-area:kopf}#h-laeuft{grid-area:lauf}#h-woche{grid-area:woche}#h-held{grid-area:held}#h-form{grid-area:form;height:100%}#h-koerper{grid-area:koerper}#h-liste{grid-area:liste}#h-rat{grid-area:rat}#h-fuss{grid-area:fuss}
@@ -300,8 +300,10 @@ svg{display:block}.pfeil{color:var(--pfeil);font-weight:400}
 .belegt small{color:var(--grau3);font-size:13px}.belegt .belege{margin-top:0}.auswahl.zwei{grid-template-columns:1fr 1fr}.sanfter{margin:4px 0 -8px;min-height:44px;text-align:left}
 .zaehler b{padding:0 4px}.spanne{flex-wrap:wrap;row-gap:4px!important}@media (max-width:460px){.spanne .links:has(~.zaehler~.zaehler){flex-basis:100%!important;padding-top:4px}}
 .chat{-webkit-mask-image:linear-gradient(transparent,#000 14px);mask-image:linear-gradient(transparent,#000 14px)}.chat>:first-child{margin-top:10px}
-@media (max-width:380px){.linie{width:36px}}@media (min-width:700px) and (max-width:999.9px){#fortschritt .linie{display:none}}
+@media (max-width:380px){.linie{width:36px}}@media (min-width:700px) and (max-width:1099.9px){#fortschritt .linie{display:none}}
 @media (min-width:700px){.regeln{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.regeln>div:nth-child(2)::before{display:none}}
 /* Lange Namen: sauber trennen, höchstens zwei bis drei Zeilen, nie über den Rand */
 .held h2,.tagzl .links b,.einheitkarte b,.eh-name h2,.ergebnis h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:12 5 5}
 .held h2.lang{font-size:26px;line-height:1.14;-webkit-line-clamp:3}
+.heldtext>p:not(.titel){max-width:26ch}
+.eh-bild,.eh-3d{transform:translate3d(-3%,0,0)}

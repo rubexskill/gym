@@ -148,7 +148,7 @@ export function wochenplan({ tag, heute, einheiten, tage = [], getan = [], sport
 /** Kurzer Grund, warum der Tag so aussieht. */
 export function grund(x, sport) {
   const morgen = sport(plusTage(x.datum, 1)), gestern = sport(plusTage(x.datum, -1));
-  if (x.einheit && istAusdauer(x.einheit)) return istHart(x.einheit) ? (morgen.some(s => s.spiel) ? 'Morgen ist Spiel, lauf lieber locker' : 'Genug Abstand zum nächsten Spiel') : gestern.some(s => s.spiel) ? 'Locker laufen nach dem Spiel' : 'Lockere Grundlage, kein Hockey heute';
+  if (x.einheit && istAusdauer(x.einheit)) return istHart(x.einheit) ? (morgen.some(s => s.spiel) ? 'Morgen ist Spiel, lauf lieber locker' : [2, 3, 4, 5, 6].some(i => sport(plusTage(x.datum, i)).some(s => s.spiel)) ? 'Genug Abstand zum nächsten Spiel' : 'Kurz und hart, kein Hockey heute') : gestern.some(s => s.spiel) ? 'Locker laufen nach dem Spiel' : 'Lockere Grundlage, kein Hockey heute';
   if (x.einheit?.dazu) return 'Zum Schluss kurz Ausdauer, dafür bleibt ein Tag frei';
   if (x.einheit && istBeine(x.einheit)) return 'Morgen ist kein Sport, also Beine';
   if (x.einheit && morgen.length) return `Morgen ${morgen[0].spiel ? 'Spiel' : morgen[0].art}, die Beine bleiben frisch`;
