@@ -75,8 +75,11 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   };
   const ab = beiAenderung(n => { if (dateien.includes(n)) b.sanft(); });
   let unten = null;
+  // Doppeltipp: Der zweite Tipp darf das neue Fenster weder schließen noch darin etwas auslösen
+  const geoeffnet = performance.now();
+  s.classList.add('frisch'); setTimeout(() => s.classList.remove('frisch'), 350);
   s.addEventListener('pointerdown', e => { unten = e.target; });
-  s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
+  s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel && performance.now() - geoeffnet > 350) b.beiseite(); });
   stille(AUF_MS);
   ziehbar(b, dunkel);
   b.neu();

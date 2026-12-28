@@ -15,6 +15,7 @@ import * as fortschritt from './seiten/fortschritt.js';
 import * as trainer from './seiten/trainer.js';
 import { beiEinheit, laeuft, oeffne } from './einheit.js';
 import './sagseinfach.js';
+import './details.js';
 
 const SEITEN = { heute, plan, fortschritt, trainer };
 let jetzt = 'heute';

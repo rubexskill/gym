@@ -11,7 +11,7 @@ const SEITEN = [['vorn', 'Vorn'], ['seite', 'Seite'], ['hinten', 'Hinten']], MAS
 
 export function checkKarte() {
   const l = checks(), letzter = l.at(-1), faellig = !letzter || tageBis(tag(), letzter.datum) >= 28;
-  return html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Monats-Check</h2>${letzter ? html`<small class="neben">zuletzt ${kurzesDatum(letzter.datum)}</small>` : ''}</div>
+  return html`<section class="karte" data-akt="mehr" data-was="check" data-karte><div class="kopfzeile"><h2 class="titel">Monats-Check</h2>${letzter ? html`<small class="neben">zuletzt ${kurzesDatum(letzter.datum)}</small>` : ''}</div>
     <p class="hinweis">${faellig ? 'Ein Foto im selben Licht zeigt mehr als die Waage.' : `Der nächste ist am ${kurzesDatum(plusTage(letzter.datum, 30))}.`} Bleibt nur auf diesem Gerät.</p>
     <div class="knoepfe"><button class="knopf ${faellig ? 'gruen' : 'zweit'} klein" data-akt="checkNeu">${ICON.kamera}Check machen</button>${l.length ? html`<button class="knopf zweit klein" data-akt="checkAlle">Vergleichen</button>` : ''}</div></section>`;
 }

@@ -48,6 +48,8 @@ export function zeichneKoerper(el, wo) {
   const w = werte(wo);
   zeige($('.kk-reiter', el), reiter('kkArt', [['woche', 'Woche'], ['erholung', 'Erholung']], art[wo]));
   zeige($('.kk-text', el), html`${satz(wo, w)}`);
+  Object.assign($('.kk-text', el).dataset, wahl[wo] ? { akt: 'mehr', was: 'muskel', id: wahl[wo] } : { akt: 'mehr', was: 'muskeln', id: '' });
+  Object.assign($('h2', el).dataset, { akt: 'mehr', was: 'muskeln' });
   el.dataset.wo = wo;
   if (kein3d[wo]) return ersatz(el, wo);
   if (sichten[wo]) { sichten[wo].muskeln(w.aus); return; }

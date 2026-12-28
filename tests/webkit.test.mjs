@@ -32,3 +32,21 @@ test('WebKit: „Live reden“ erklärt sich, kopiert mit echtem Tipp in die Zwi
     assert.deepEqual(await t.fehler(), []);
   } finally { await t.zu(); }
 });
+
+test('WebKit: Karten und Werte öffnen mit dem Finger Details, auch bei Doppeltipp', { skip: !VERFUEGBAR, timeout: 90e3 }, async () => {
+  const t = await starte(), zu = async () => { for (let i = 0; i < 4 && await t.js('return document.querySelectorAll(".schleier:not(.geht)").length'); i++) await t.tipp('.schleier:not(.geht) [data-zu]'); };
+  const offen = () => t.js('return [...document.querySelectorAll(".schleier:not(.geht) .blatt")].map(b => b.querySelector("h2").textContent)');
+  try {
+    await t.fahre(daten());
+    for (const [seite, sel, titel] of [['heute', '#h-held h2', /./], ['heute', '#h-rat button[data-id="Ziehen|7"]', /Ziehen/], ['fortschritt', '#f-oben .kpis button', /Serie/], ['fortschritt', '#f-rechts .balken button', /Drücken/], ['fortschritt', '#f-serie h2', /Serie/], ['fortschritt', '#f-serie button.kz', /Woche/], ['fortschritt', '#f-links .laufbalken button', /Woche/], ['plan', '#plan .karte h2', /./]]) {
+      await t.tipp(`#leiste [data-wert=${seite}]`); await t.tipp(sel, 0);
+      const l = await offen(); assert.equal(l.length, 1, sel + ' öffnet ' + l); assert.match(l[0], titel);
+      if (bild && sel === '#f-serie button.kz') await t.bild(bild + '/wk_tag.png'); if (bild && sel === '#f-oben .kpis button') await t.bild(bild + '/wk_serie.png');
+      await zu();
+    }
+    // Zweimal schnell hintereinander: genau ein Fenster, und es bleibt offen
+    await t.tipp('#leiste [data-wert=fortschritt]'); await t.doppelt('#f-oben .kpis button'); assert.deepEqual(await offen(), ['Serie']); await zu();
+    if (bild) await t.bild(bild + '/wk_fort.png');
+    assert.deepEqual(await t.fehler(), []);
+  } finally { await t.zu(); }
+});

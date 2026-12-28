@@ -11,6 +11,8 @@ document.addEventListener('click', e => {
   if (Date.now() < sperre) { sperre = 0; e.preventDefault(); e.stopPropagation(); return; }
   const el = e.target.closest('[data-akt]');
   const f = el && aktionen[el.dataset.akt];
+  // Ganze Karte antippbar: Knöpfe, Felder und Griffe darin behalten ihre eigene Aufgabe
+  if (el?.hasAttribute('data-karte')) { const x = e.target.closest('button,a,input,textarea,select,label,summary,canvas,.griff,.diagramm,.buehne'); if (x && x !== el && el.contains(x)) return; }
   if (f) { if (el.tagName !== 'A') e.preventDefault(); f(el, e); }
 }, true);
 

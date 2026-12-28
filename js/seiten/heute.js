@@ -47,6 +47,7 @@ function laufHinweis(e) {
 function held(x) {
   const el = $('#h-held'), h = S.heute(), heute = x.datum === h, wann = heute ? 'Heute' : tagName(x.datum, h), l = laeuft();
   const getan = S.getanAm(x.datum), e = x.einheit, sp = x.sport[0];
+  Object.assign(el.dataset, { akt: 'mehr', was: 'tag', id: x.datum, karte: '' });
   el.dataset.art = getan.kraft.length ? 'getan' : e ? 'kraft' : sp ? 'sport' : 'frei';
   if (getan.kraft.length) {
     const g = getan.kraft.at(-1), p = g.nurUhr && S.einheit(g.einheit);
@@ -75,6 +76,7 @@ function held(x) {
 const tagesTipp = x => tipp(S.lage(), { einheit: x.einheit, sportHeute: x.sport, sportMorgen: S.sport(plusTage(x.datum, 1)), entlastung: S.istEntlastung(x.datum) });
 function form(x) {
   const l = S.lage(), t = tagesTipp(x), c = S.claudeTipp();
+  Object.assign($('#h-form').dataset, { akt: 'formMehr', karte: '' });
   const last = l?.reihe.slice(-14) ?? [];
   zeige($('#h-form'), html`<div class="kopfzeile"><h2 class="titel">Tagesform</h2>${l ? html`<small class="neben">${l.frisch ? 'Athlytic' : `Stand ${tagName(l.datum, S.heute()).toLowerCase()}`}</small>` : ''}</div>
     ${l ? html`<button class="formringe" data-akt="formMehr">
@@ -91,6 +93,7 @@ function liste(x) {
   const el = $('#h-liste'), e = x.einheit;
   el.hidden = !e || !!S.getanAm(x.datum).kraft.length;
   if (el.hidden) return zeige(el, '');
+  Object.assign(el.dataset, { akt: 'mehr', was: 'tag', id: x.datum, karte: '' });
   const u = S.uebungenVon(e, x.datum);
   zeige(el, html`<div class="kopfzeile"><h2 class="titel">Übungen</h2><button class="textknopf gross" data-akt="einheitBearbeiten" data-id="${e.id}">Bearbeiten</button></div>
     <div class="ueliste">${u.map((y, i) => { const v = uebung(y.uebung), r = S.naechstesMal(y.uebung, y.wdh); return html`<button class="uezeile" data-akt="uebungZeigen" data-id="${y.uebung}" data-wdh="${y.wdh.join('-')}"><span class="uebild">${figur(y.uebung)}</span><span class="uetext"><b class="name">${kurzName(y.uebung)}</b><small>${y.saetze} × ${y.super ? html`${zielText(v, y.wdh).replace(' Wdh', '')} · <em>Supersatz</em>` : zielText(v, y.wdh)}</small></span>${ratMarke(r, v)}</button>`; })}</div>`);
@@ -101,7 +104,8 @@ function rat() {
   const el = $('#h-rat'), l = S.vorschlaege(), von = plusTage(S.heute(), -6), b = balance(S.einheiten(), von), max = Math.max(9, ...Object.values(b));
   zeige(el, html`${verbinden()}${l.length ? html`<div class="kopfzeile"><h2 class="titel">Vorschläge</h2></div>${ratListe(l.slice(0, 2))}${l.length > 2 ? html`<button class="textknopf" data-akt="geheZu" data-wert="fortschritt">Alle ${l.length} ansehen ${PFEIL}</button>` : ''}` : ''}
     <div class="kopfzeile"><h2 class="titel">Letzte 7 Tage</h2><small class="neben">Sätze</small></div>
-    <div class="balken">${Object.entries(b).map(([k, n]) => html`<div><span>${k}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n}</b></div>`)}</div>`);
+    <div class="balken">${Object.entries(b).map(([k, n]) => html`<button data-akt="mehr" data-was="gruppe" data-id="${k}|7"><span>${k}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n}</b></button>`)}</div>`);
+  Object.assign(el.dataset, { akt: 'mehr', was: 'balance', id: '7', karte: '' });
 }
 
 export function zeichne() {
@@ -146,6 +150,7 @@ function waehleEinheit(t) {
 /** Mehr zur Tagesform: Verlauf der Last in Worten. */
 aktionen.formMehr = () => {
   const l = S.lage();
+  if (!l) return blatt({ titel: 'Tagesform', inhalt: html`<p class="fliess">Hier stehen Erholung, Schlaf und die Last von gestern, sobald Athlytic-Werte da sind.</p><p class="hinweis">Sie kommen über deinen Kurzbefehl in die Zentrale. In den Einstellungen verbindest du die App damit. Bis dahin richtet sich der Plan nach deinen Trainings und Hockey.</p><div class="gruppe"><button class="gzl tat" data-akt="einstellungen">Zu den Einstellungen</button></div>` });
   blatt({ titel: 'Tagesform', inhalt: html`<div class="gruppe">
       <div class="gzl"><span class="links">Erholung<small>${l.geschaetzt ? 'Geschätzt aus Schlaf und Last' : 'Aus Athlytic'}</small></span><b>${l.erholung == null ? '–' : l.erholung + ' %'}</b></div>
       <div class="gzl"><span class="links">Schlaf</span><b>${l.schlafMin == null ? '–' : stunden(l.schlafMin) + ' Std'}</b></div>

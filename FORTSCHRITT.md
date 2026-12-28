@@ -14,6 +14,10 @@ Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur
 - Sätze mit Puls, HRV, Schlaf oder Körpergewicht bleiben weg, die Reichhöhe auch.
 - Ohne Link erklärt die App, wie man ihn bekommt. Das alte Projekt „Fitness Coach“ wird nicht mehr geöffnet.
 
+### Alles antippbar (Punkt 3)
+- Jede Karte und jeder Wert öffnet Details: Kennzahlen, Werte mit Verlauf und Erklärung, Balance, Muskeln, Profil, „Daran arbeiten“, Vorschläge, Serie (Wochenzeile), Rekorde, Wochen im Plan. Auch ganz ohne Daten.
+- **Selbst gefunden und behoben:** Ein Doppeltipp hat jedes Fenster geöffnet und sofort wieder geschlossen. „Etwa 1 Sätze“ heißt jetzt „1 Satz“.
+
 ## Trainer trägt ein (Version 6)
 - Der Trainer schlägt Tests, Trainings, Hockey und Angaben (Größe, Reichhöhe, Gewicht, Position) direkt unter seiner Antwort vor. „Eintragen“ oder „Nein“, danach steht „vom Trainer“ dabei und „Rückgängig“ geht jederzeit.
 - Unklare Werte lehnt das Werkzeug ab, dann fragt der Trainer nach. Der Prompt bleibt gleich, alles Neue steht in der Anleitung, die der Auftrag jedes Mal liest.

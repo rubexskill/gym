@@ -80,6 +80,13 @@ export async function starte() {
       await ruf('POST', S + '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 }] }] });
       await warte(700);
     },
+    /** Zweimal tippen mit 80 ms Abstand. */
+    async doppelt(sel) {
+      const [x, y] = await js(`const e = [...document.querySelectorAll(arguments[0])].filter(e => e.getClientRects().length)[0]; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]`, sel);
+      const tipp = [{ type: 'pointerDown', button: 0 }, { type: 'pause', duration: 50 }, { type: 'pointerUp', button: 0 }];
+      await ruf('POST', S + '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) }, ...tipp, { type: 'pause', duration: 80 }, ...tipp] }] });
+      await warte(900);
+    },
     bild: async datei => fs.writeFileSync(datei, Buffer.from(await ruf('GET', S + '/screenshot'), 'base64')),
     fehler: () => js('return window.__fehler'),
     async zu() { await ruf('DELETE', S).catch(() => {}); wd.kill(); x.kill(); web.zu(); },

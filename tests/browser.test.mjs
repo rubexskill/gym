@@ -424,3 +424,43 @@ gruppe('Live reden', async t => {
     await s.evaluate(() => { window.__verboten = 1; }); await k(s, '[data-akt=liveReden]', 900); assert.match(await s.evaluate(() => document.querySelector('.kopierfeld')?.value ?? ''), /Ziele:/); await zu(s);
   });
 });
+
+// Jede Karte und jeder Wert öffnet etwas: je Art die ersten zwei und das letzte
+const ZIELE_TIPPEN = ['.karte:not(.koerperkarte)', '.koerperkarte h2', '.kpis>*', '.werte>*', '.balken>*', '.rekorde>*', '.arbeit>*', '.kalender button.kz', '.laufbalken>*', '.profil li button', '.gefuehl', '.rat', '.kk-text', '.einladung.schmal', '.lastreihe'];
+async function alleAntippen(s, seite) {
+  const stumm = [];
+  for (const sel of ZIELE_TIPPEN) {
+    const n = await s.evaluate(([q, p]) => [...document.querySelectorAll(p + ' ' + q)].filter(e => e.getClientRects().length).length, [sel, seite]);
+    for (const i of new Set([0, 1, n - 1].filter(i => i >= 0 && i < n))) {
+      const was = await s.evaluate(([q, p, i]) => {
+        const e = [...document.querySelectorAll(p + ' ' + q)].filter(x => x.getClientRects().length)[i], ziel = e.matches('.karte') ? e.querySelector('h2, .titel') ?? e : e;
+        ziel.click(); return (e.querySelector('h2, .titel, b, small')?.textContent ?? e.textContent).slice(0, 30);
+      }, [sel, seite, i]);
+      await w(s, 250);
+      const auf = await s.evaluate(() => !!document.querySelector('.blatt, .menue'));
+      if (!auf) stumm.push(`${seite} ${sel} #${i} „${was}“`);
+      const inhalt = await s.evaluate(() => { const b = [...document.querySelectorAll('.blatt')].at(-1); if (!b || b.parentElement.classList.contains('geht')) return null; const t = b.querySelector('.blattinhalt').textContent.trim().length; b.querySelector('.blattinhalt [data-akt=mehr], .blattinhalt [data-akt=uebungVerlauf], .blattinhalt [data-akt=einheitZeigen], .blattinhalt [data-akt=uebungZeigen], .blattinhalt [data-akt=zielZeigen]')?.click(); return t; });
+      if (inhalt != null && inhalt < 20) stumm.push(`${seite} ${sel} #${i} „${was}“: Fenster leer`);
+      await w(s, 250);
+      for (let j = 0; j < 4 && await s.evaluate(() => { const m = document.querySelector('.menuefang, .fang:not(svg *)'); if (m) { m.click(); return true; } const z = [...document.querySelectorAll('.blatt [data-zu]')].at(-1); z?.click(); return !!z; }); j++) await w(s, 450);
+    }
+  }
+  return stumm;
+}
+gruppe('Antippen', async t => {
+  t.test('jede Karte und jeder Wert öffnet Details, mit Daten', async () => {
+    const a = alles(); a.daten.ziele = { prioritaeten: [], ziele: sechsZiele() };
+    const s = await auf(IPHONE, { daten: a.daten, geraet: { dash } });
+    let stumm = await alleAntippen(s, '#heute');
+    await k(s, '#leiste [data-wert=fortschritt]'); stumm.push(...await alleAntippen(s, '#fortschritt'));
+    await k(s, '#leiste [data-wert=plan]'); stumm.push(...await alleAntippen(s, '#plan'));
+    assert.deepEqual(stumm, []); await zu(s);
+  });
+  t.test('auch ganz ohne Daten geht kein Tipp ins Leere', async () => {
+    const s = await auf(IPHONE, { daten: {} });
+    let stumm = await alleAntippen(s, '#heute');
+    await k(s, '#leiste [data-wert=fortschritt]'); stumm.push(...await alleAntippen(s, '#fortschritt'));
+    await k(s, '#leiste [data-wert=plan]'); stumm.push(...await alleAntippen(s, '#plan'));
+    assert.deepEqual(stumm, []); await zu(s);
+  });
+});
