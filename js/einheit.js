@@ -9,7 +9,7 @@ import { figur, ring } from './bausteine.js';
 import { uebung, hatBild, bewegungVon, istLauf, istAusdauer } from './uebungen.js';
 import { kg, satzText, zielText, aufwaermen, aufwaermSaetze, anpassen, scheiben, rekorde, volumen, kuerze, satzZahl, rundeGewicht, laufMinuten, dauerS } from './logik.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
-import { zeigeUebung, waehleUebung, farben, hockeyFarben } from './uebungsblatt.js';
+import { zeigeUebung, waehleUebung, farben, hockeyFarben, hockeyLegende } from './uebungsblatt.js';
 import { fuersHockey } from './hockey.js';
 import { tag } from './zeit.js';
 import { abschnitte, stelle, beginn, laenge, ART } from './intervall.js';
@@ -178,7 +178,7 @@ function zeichne() {
   let nr = 0;
   zeige($('.eh-knoepfe', el), html`<button data-akt="ehSo"><span>${ICON.frage}</span>So geht's</button><button data-akt="ehTausch"><span>${ICON.tausch}</span>Tauschen</button>${h ? html`<button class="feldknopf" data-akt="ehFeld" aria-pressed="${feld ? 'true' : 'false'}"><span>${ICON.hockey}</span>Hockey</button>` : ''}`);
   zeige($('.eh-inhalt', el), html`<div class="eh-name">${g.length > 1 ? html`<p class="eh-super">Supersatz mit ${g.filter(i => i !== t.ort).map(i => uebung(t.uebungen[i].uebung).name).join(', ')}</p>` : ''}<h2>${u.name}</h2><p class="unter">${x.saetze.filter(y => y.art !== 'w').length} × ${zielText(u, x.wdh)}${u.einseitig ? ' je Seite' : ''}</p>
-      ${feld && h ? html`<p class="eh-rat feld"><b>${h.name}</b> ${h.satz}</p><p class="legende"><span class="gr">trainierst du hier</span><span class="bl">arbeitet mit</span></p>` : html`<p class="eh-rat ${x.rat.art}"><b>${x.rat.text}</b> ${x.rat.grund.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2')}</p>`}</div>
+      ${feld && h ? html`<p class="eh-rat hockeysatz"><b>${h.name}</b> ${h.satz}</p>${hockeyLegende(h)}` : html`<p class="eh-rat ${x.rat.art}"><b>${x.rat.text}</b> ${x.rat.grund.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2')}</p>`}</div>
     <div class="saetze">${x.saetze.map((y, i) => { const w = y.art === 'w', nrt = w ? 'W' : ++nr, l = w ? null : x.letzte[nr - 1]; return html`<button class="satz ${y.fertig ? 'fertig' : i === n ? 'dran' : ''} ${w ? 'warm' : ''}" data-akt="ehSatz" data-i="${i}"><span class="nr">${nrt}</span><span class="wert ziffern">${satzText(u, y)}</span><small class="ziffern">${y.fertig ? { l: 'leicht', p: 'passt', h: 'hart' }[y.g] ?? '' : w ? 'Aufwärmen' : l ? `zuletzt ${satzText(u, l)}` : ''}</small><span class="kreis">${ICON.haken}</span></button>`; })}
       <button class="satz neu" data-akt="ehSatzDazu">${ICON.plus}<span>${istLauf(u) ? 'Runde' : 'Satz'} dazu</span></button></div>
     ${x.notiz ? html`<p class="hinweis">Notiz: ${x.notiz}</p>` : ''}`);
@@ -272,7 +272,7 @@ async function figurWechsel() {
     const c = $('.eh-3d', el), neu = !sicht, z = zeigt(id);
     if (neu) { sichtLaedt = true; const a = await ansicht(c, { uebung: z.id, muskeln: z.muskeln, bewegt: false }); sichtLaedt = false; if (!c.isConnected) { a.weg(); return; } sicht = a; }
     if (sichtFuer !== was) { const s = sichtFuer; sichtFuer = null; if (s) figurWechsel(); return; }
-    if (!neu) { sicht.uebung(z.id); sicht.muskeln(z.muskeln, true); }
+    if (!neu) { sicht.uebung(z.id)?.catch(() => meldung('Die Hockey-Bewegung lädt gerade nicht. Prüf die Verbindung.')); sicht.muskeln(z.muskeln, true); }
     clearTimeout(ruhe);
     // Kurz das Standbild wirken lassen, dann drei Wiederholungen vormachen
     ruhe = setTimeout(() => { if (sichtFuer !== was || !sicht) return; buehne.classList.add('drei'); sicht.laufe(true); ruhe = setTimeout(() => sicht?.laufe(false), 12e3); }, nurFeld ? 0 : 450);

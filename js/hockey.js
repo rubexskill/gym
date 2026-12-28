@@ -1,89 +1,80 @@
-// „Fürs Hockey“: welche Bewegung auf dem Feld zu einer Übung passt, welche Muskeln dort arbeiten und was es bringt.
-// Die Bewegungen selbst rechnet werkzeuge/figuren/hockey.py aus (Kennungen hockey_… in daten/bewegungen.json).
-import { uebung, MUSKELN } from './uebungen.js';
+// „Fürs Hockey“: welche Bewegung eines Verteidigers zu einer Übung passt, welche Muskeln dort arbeiten und was die Übung dafür bringt.
+// Die Bewegungen rechnet werkzeuge/figuren/hockey.py aus (daten/hockey.json). Passt nichts sinnvoll, gibt es keinen Reiter.
+import { uebung } from './uebungen.js';
 
 /** Muskeln: 1 = arbeitet stark, .5 = hilft mit */
 export const SZENEN = {
-  antritt: { name: 'Antritt', kurz: 'Die ersten Meter zum Ball', muskeln: { quadrizeps: 1, po: 1, waden: 1, beinbeuger: 1, adduktoren: .5, bauch: .5 } },
-  lauf: { name: 'Laufen übers Feld', kurz: 'Tempo halten bis zum Schluss', muskeln: { quadrizeps: 1, waden: 1, beinbeuger: 1, po: .5, bauch: .5 } },
-  tief: { name: 'Tiefe Haltung', kurz: 'Unten bleiben und den Ball führen', muskeln: { quadrizeps: 1, po: 1, untererRuecken: 1, unterarme: 1, adduktoren: .5, beinbeuger: .5, bauch: .5, bizeps: .5 } },
-  schlag: { name: 'Schlag', kurz: 'Ausholen, drehen, durchschwingen', muskeln: { seite: 1, unterarme: 1, trizeps: 1, po: 1, bauch: .5, latissimus: .5, schulterVorn: .5, schulterHinten: .5, brust: .5 } },
-  schlenzer: { name: 'Schlenzer', kurz: 'Aus den Beinen über den Rumpf in den Schläger', muskeln: { seite: 1, bauch: 1, po: 1, quadrizeps: 1, unterarme: 1, brust: .5, schulterVorn: .5, trizeps: .5, adduktoren: .5 } },
-  wechsel: { name: 'Richtungswechsel', kurz: 'Abbremsen, umdrehen, weg', muskeln: { abduktoren: 1, adduktoren: 1, quadrizeps: 1, po: 1, waden: .5, seite: .5 } },
-  abwehr: { name: 'Abwehr im Ausfallschritt', kurz: 'Weit raus an den Ball', muskeln: { quadrizeps: 1, po: 1, adduktoren: 1, unterarme: 1, beinbeuger: .5, schulterVorn: .5, untererRuecken: .5 } },
-  abschirmen: { name: 'Ball abschirmen', kurz: 'Den Körper zwischen Gegner und Ball stellen', muskeln: { bauch: 1, seite: 1, po: 1, trapez: 1, quadrizeps: .5, brust: .5, schulterVorn: .5, schulterSeite: .5, trizeps: .5, latissimus: .5, obererRuecken: .5 } },
+  block: { name: 'Block mit beiden Händen', muskeln: { quadrizeps: 1, po: 1, brust: 1, trizeps: 1, schulterVorn: 1, bauch: 1, unterarme: 1, seite: .5, adduktoren: .5, latissimus: .5 } },
+  hoch: { name: 'Hohen Ball annehmen', muskeln: { schulterVorn: 1, schulterSeite: 1, trapez: 1, unterarme: 1, trizeps: .5, obererRuecken: .5, bauch: .5, quadrizeps: .5 } },
+  abfangen: { name: 'Pass abfangen', muskeln: { adduktoren: 1, abduktoren: 1, quadrizeps: 1, po: 1, schulterSeite: 1, unterarme: 1, seite: 1, schulterVorn: .5, obererRuecken: .5 } },
+  schlenzer: { name: 'Schlenzer aus der Abwehr', muskeln: { latissimus: 1, obererRuecken: 1, seite: 1, bauch: 1, po: 1, unterarme: 1, quadrizeps: .5, brust: .5, trizeps: .5, bizeps: .5, schulterHinten: .5 } },
+  schlag: { name: 'Schlag', muskeln: { seite: 1, bauch: 1, unterarme: 1, trizeps: 1, schulterHinten: 1, po: .5, latissimus: .5, obererRuecken: .5, schulterVorn: .5, brust: .5 } },
+  stechen: { name: 'Stechen', muskeln: { trizeps: 1, schulterVorn: 1, unterarme: 1, quadrizeps: 1, bauch: .5, brust: .5, po: .5, waden: .5 } },
+  fuehren: { name: 'Ball eng führen', muskeln: { unterarme: 1, bizeps: 1, untererRuecken: 1, quadrizeps: 1, bauch: .5, seite: .5, po: .5 } },
+  antritt: { name: 'Antritt aus der tiefen Haltung', muskeln: { quadrizeps: 1, po: 1, waden: 1, beinbeuger: 1, untererRuecken: .5, bauch: .5, adduktoren: .5 } },
+  seitwaerts: { name: 'Seitlich mitgehen', muskeln: { abduktoren: 1, adduktoren: 1, quadrizeps: 1, po: 1, waden: .5, untererRuecken: .5, bauch: .5 } },
+  rueckwaerts: { name: 'Rückwärts stellen', muskeln: { quadrizeps: 1, waden: 1, untererRuecken: 1, po: .5, beinbeuger: .5, adduktoren: .5, bauch: .5 } },
+  lauf: { name: 'Zurücklaufen', muskeln: { quadrizeps: 1, waden: 1, beinbeuger: 1, po: .5, bauch: .5, seite: .5 } },
 };
 
-/** Übung: [Szene, was sie im Hockey bringt]. Wo es vor allem ums Aussehen geht, steht das auch so da. */
+/** Übung: [Bewegung, was sie dafür bringt]. */
 const FUER = {
-  bankdruecken: ['abschirmen', 'Eine kräftige Brust hilft dir, im Zweikampf stehen zu bleiben. Vor allem ist sie fürs Aussehen.'],
-  kh_bankdruecken: ['abschirmen', 'Beide Arme drücken einzeln, so wie du dich im Zweikampf auch mal mit einer Seite stemmst.'],
-  schraegbankdruecken: ['abschirmen', 'Obere Brust und Schulter halten den Gegner auf Abstand, wenn er von der Seite kommt.'],
-  liegestuetze: ['abschirmen', 'Arme und Rumpf arbeiten zusammen. Genau das brauchst du, wenn dich jemand vom Ball drücken will.'],
-  dips: ['schlag', 'Der Trizeps streckt beim Schlag die Arme durch. Dips machen ihn stark.'],
-  schulterdruecken: ['abschirmen', 'Stabile Schultern geben im Zweikampf nicht nach.'],
-  seitheben: ['abschirmen', 'Breite Schultern sind vor allem fürs Aussehen. Im Zweikampf halten sie dich stabil.'],
-  kabelfliegende: ['schlenzer', 'Beim Schlenzer führt die Brust den Arm nach vorn. Der Rest ist fürs Aussehen.'],
-  trizepsdruecken: ['schlag', 'Der Trizeps streckt beim Schlag die Arme. Am Kabel trainierst du genau das.'],
-  trizeps_ueberkopf: ['schlag', 'Der lange Teil vom Trizeps hilft beim Durchschwingen und macht den Arm breiter.'],
-  klimmzuege: ['schlag', 'Rücken und Griff führen den Schläger durch den ganzen Schwung.'],
-  latzug: ['schlag', 'Der breite Rücken zieht den Schläger nach unten zum Ball.'],
-  rudern: ['abschirmen', 'Ein starker Rücken hält dich aufrecht, wenn der Gegner drückt.'],
-  kabelrudern: ['abschirmen', 'Der obere Rücken hält die Schultern hinten. So bleibst du am Ball stabil.'],
-  kh_rudern: ['schlag', 'Eine Seite zieht, der Rumpf hält dagegen. So ähnlich wie beim Schwung.'],
-  face_pulls: ['schlag', 'Die hintere Schulter bremst den Arm nach dem Schlag. Das hält die Schulter in Form.'],
-  reverse_fly: ['schlag', 'Die hintere Schulter holt aus und bremst nach dem Schlag wieder ab.'],
-  bizepscurls: ['tief', 'Der Bizeps hält die Arme am Schläger gebeugt. Der größere Gewinn ist das Aussehen.'],
-  hammercurls: ['tief', 'Unterarme und Griff führen den Ball. Hammercurls treffen beides.'],
-  sz_curls: ['tief', 'Der Bizeps hilft beim Führen des Schlägers. Der größere Gewinn ist das Aussehen.'],
-  kniebeugen: ['tief', 'Wer stark aus der Hocke kommt, bleibt länger tief am Ball und kommt schneller weg.'],
-  frontkniebeugen: ['tief', 'Aufrechter Rumpf, tiefe Beine: fast die Haltung, in der du den Ball führst.'],
-  goblet_squat: ['tief', 'Tief sitzen mit geradem Rücken. Das ist die Haltung für Ballführung und Abwehr.'],
-  kreuzheben: ['antritt', 'Hintere Oberschenkel, Po und Rücken schieben dich beim Antritt nach vorn.'],
-  rum_kreuzheben: ['antritt', 'Kräftige hintere Oberschenkel machen dich schneller und schützen beim Sprinten.'],
-  beinpresse: ['antritt', 'Viel Kraft in den Beinen, ohne dass der Rücken bremst. Sie schiebt dich beim Antritt an.'],
-  beinstrecker: ['tief', 'Der vordere Oberschenkel hält dich in der tiefen Haltung.'],
-  beinbeuger: ['lauf', 'Der hintere Oberschenkel bremst bei jedem Schritt das Bein. Dort zerrt man sich beim Sprinten am ehesten.'],
-  ausfallschritte: ['abwehr', 'Der weite Schritt zum Ball, nur mit Gewicht. Näher am Hockey geht kaum.'],
-  bulgarisch: ['wechsel', 'Ein Bein trägt alles, wie beim Abbremsen vor dem Richtungswechsel.'],
-  hip_thrust: ['antritt', 'Der Po streckt beim Antritt die Hüfte. Hier trainierst du ihn direkt.'],
-  wadenheben: ['antritt', 'Die Waden geben dem Fuß bei jedem Schritt den letzten Druck.'],
-  nordic_curls: ['lauf', 'Die Übung mit den besten Belegen gegen Zerrungen im hinteren Oberschenkel.'],
-  box_jumps: ['antritt', 'Schnell viel Kraft in den Boden bringen: für den Sprung und für die ersten Meter.'],
-  sprung_kniebeugen: ['antritt', 'Aus der tiefen Haltung explodieren, wie beim Antritt aus dem Stand.'],
-  kettlebell_swing: ['antritt', 'Die Hüfte streckt sich schnell und kräftig, wie beim Antritt.'],
-  medball_rotation: ['schlag', 'Kraft aus der Hüfte über den Rumpf in die Arme. So entsteht auch der Schlag.'],
-  seitspruenge: ['wechsel', 'Seitlich abdrücken und sicher landen: ein Richtungswechsel ohne Ball.'],
-  plank: ['tief', 'Ein fester Bauch hält den Rücken gerade, wenn du lange tief bist.'],
-  seitstuetz: ['wechsel', 'Die Seite hält dich stabil, wenn du hart abbremst und umdrehst.'],
-  pallof_press: ['abschirmen', 'Der Rumpf lässt sich nicht wegdrehen. Genau das brauchst du im Zweikampf.'],
-  beinheben: ['schlenzer', 'Der Bauch zieht beim Schlenzer den Oberkörper nach vorn.'],
-  dead_bug: ['lauf', 'Ruhiger Rumpf, während Arme und Beine arbeiten, wie beim Laufen.'],
-  russian_twist: ['schlenzer', 'Der seitliche Bauch dreht den Oberkörper beim Schlenzer.'],
-  holzhacker: ['schlag', 'Die Drehung von oben nach unten kommt dem Schlag am nächsten.'],
-  hampelmann: ['lauf', 'Macht den Kreislauf und die Waden bereit fürs Laufen.'],
-  armkreisen: ['schlag', 'Macht die Schultern locker, bevor du schwingst.'],
-  band_auseinander: ['schlag', 'Weckt die hintere Schulter, die den Schwung abbremst.'],
-  katze_kuh: ['tief', 'Macht den Rücken beweglich für die tiefe Haltung.'],
-  weltbeste_dehnung: ['abwehr', 'Öffnet Hüfte und Leiste für den weiten Schritt zum Ball.'],
-  beinpendel: ['lauf', 'Macht die Hüfte locker für lange Schritte.'],
-  glute_bridge: ['antritt', 'Weckt den Po, der dich beim Antritt schiebt.'],
-  laufen: ['lauf', 'Eine gute Grundlage lässt dich zwischen den Sprints schneller erholen.'],
-  rad: ['lauf', 'Ausdauer ohne Stöße auf die Gelenke. Gut an Tagen nach dem Spiel.'],
-  intervalle_4x4: ['lauf', 'Vier harte Minuten am Stück. So hältst du das Tempo auch im letzten Viertel.'],
+  bankdruecken: ['block', 'Beide Hände halten den Schläger flach gegen den Ball. Brust und Trizeps drücken dagegen, damit er nicht nachgibt.'],
+  kh_bankdruecken: ['block', 'Beide Arme drücken den Schläger flach gegen den Ball. Mit Kurzhanteln arbeitet jede Seite für sich.'],
+  schraegbankdruecken: ['block', 'Du streckst die Arme schräg nach vorn und hältst den Schläger fest am Boden. Obere Brust und Schulter machen genau das.'],
+  liegestuetze: ['block', 'Arme drücken, Rumpf bleibt fest. So hältst du den Schläger im Block gegen den Ball.'],
+  dips: ['stechen', 'Der linke Arm schnellt vor und stört den Gegner am Ball. Der Trizeps streckt ihn.'],
+  trizepsdruecken: ['stechen', 'Beim Stechen streckst du den linken Arm blitzschnell. Am Kabel trainierst du genau diese Streckung.'],
+  trizeps_ueberkopf: ['stechen', 'Der Trizeps bringt den Schläger beim Stechen weit nach vorn und schnell wieder zurück.'],
+  schulterdruecken: ['hoch', 'Auf dem Feld nimmst du hohe Bälle über der Schulter an. Die Schultern halten den Schläger oben ruhig.'],
+  seitheben: ['abfangen', 'Weiter Schritt zur Seite, Schläger flach raus. Die seitliche Schulter hebt und führt den Arm dorthin.'],
+  klimmzuege: ['schlenzer', 'Die linke Hand zieht den Griff zum Körper, die rechte schiebt. Der breite Rücken macht diesen Zug.'],
+  latzug: ['schlenzer', 'Beim Schlenzer ziehst du den Griff mit links zur Hüfte. Das ist die Arbeit vom breiten Rücken.'],
+  rudern: ['schlenzer', 'Links zieht, rechts schiebt: So hebelst du den Ball hoch über den Gegner. Rudern macht den Zug stark.'],
+  kabelrudern: ['schlenzer', 'Du ziehst den Griff kräftig zum Körper, während der Ball vom Schläger rollt. Wie beim Rudern.'],
+  kh_rudern: ['schlenzer', 'Eine Seite zieht, der Rumpf dreht mit. Genau so hebelst du den langen Ball nach vorn.'],
+  face_pulls: ['schlag', 'Nach dem Treffer bremst die hintere Schulter den Schläger ab. Das hält die Schulter gesund.'],
+  reverse_fly: ['schlag', 'Die hintere Schulter hilft beim Ausholen und bremst nach dem Treffer.'],
+  bizepscurls: ['fuehren', 'Beim Führen bleiben die Arme gebeugt vor dem Körper. Der Bizeps hält sie da, sonst ist er eher fürs Aussehen.'],
+  hammercurls: ['fuehren', 'Die linke Hand dreht den Schläger über den Ball, rechts läuft er locker mit. Unterarme und Griff machen die Arbeit.'],
+  sz_curls: ['fuehren', 'Bizeps und Unterarme führen den Schläger eng am Ball. Der größere Gewinn ist das Aussehen.'],
+  kniebeugen: ['antritt', 'Du lauerst tief und explodierst nach vorn. Kniebeugen geben dir die Kraft für die ersten Schritte.'],
+  frontkniebeugen: ['antritt', 'Tiefe Beine, fester Rumpf, dann los. Genau aus dieser Haltung startest du zum Ball.'],
+  goblet_squat: ['seitwaerts', 'Du bleibst tief und gehst mit dem Gegner mit, ohne die Füße zu kreuzen. Tief sitzen lernst du hier.'],
+  kreuzheben: ['antritt', 'Po, hintere Oberschenkel und Rücken strecken dich beim Antritt aus der tiefen Haltung.'],
+  rum_kreuzheben: ['antritt', 'Die hinteren Oberschenkel ziehen das Bein bei jedem Schritt nach hinten. Stark bist du schneller am Ball.'],
+  beinpresse: ['antritt', 'Beide Beine drücken dich aus der tiefen Haltung nach vorn. Die Presse trainiert diesen Druck.'],
+  hip_thrust: ['antritt', 'Der Po streckt beim ersten Schritt die Hüfte. Hier trainierst du ihn direkt.'],
+  glute_bridge: ['antritt', 'Weckt den Po, der dich beim Antritt nach vorn schiebt.'],
+  wadenheben: ['antritt', 'Die Waden geben bei jedem Schritt den letzten Druck in den Boden.'],
+  box_jumps: ['antritt', 'Schnell viel Kraft in den Boden bringen: für den Sprung und für die ersten Meter zum Ball.'],
+  sprung_kniebeugen: ['antritt', 'Aus der tiefen Haltung explodieren. Beim Antritt ist es dieselbe Bewegung, nur nach vorn.'],
+  kettlebell_swing: ['antritt', 'Die Hüfte streckt sich schnell und kräftig, wie beim ersten Schritt aus der Hocke.'],
+  beinheben: ['antritt', 'Der Bauch hält das Becken fest, während die Knie beim Sprint hochkommen.'],
+  beinstrecker: ['rueckwaerts', 'Beim Zurückweichen bremst der vordere Oberschenkel jeden Schritt und hält dich tief.'],
+  ausfallschritte: ['rueckwaerts', 'Du weichst schräg zurück und bleibst vor dem Gegner. Jeder Schritt ist ein kleiner Ausfallschritt.'],
+  bulgarisch: ['seitwaerts', 'Beim Mitgehen drückt immer ein Bein allein ab. Genau das trainierst du hier.'],
+  seitspruenge: ['seitwaerts', 'Seitlich abdrücken, sicher landen, sofort zurück. So bleibst du vor dem Gegner.'],
+  beinbeuger: ['lauf', 'Der hintere Oberschenkel bremst bei jedem Schritt das Bein. Beim Zurücksprinten zerrt man sich dort am ehesten.'],
+  nordic_curls: ['lauf', 'Schützt beim Sprinten den hinteren Oberschenkel. Für keine andere Übung ist das besser belegt.'],
+  dead_bug: ['lauf', 'Der Rumpf bleibt ruhig, während Arme und Beine arbeiten. Wie beim Laufen mit dem Schläger in beiden Händen.'],
+  medball_rotation: ['schlag', 'Erst dreht die Hüfte, dann der Rumpf, dann die Arme. In dieser Reihenfolge entsteht auch der Schlag.'],
+  russian_twist: ['schlag', 'Der seitliche Bauch dreht dich in den Schlag hinein und bremst dich danach.'],
+  holzhacker: ['schlag', 'Schräg von oben nach unten durchziehen, mit Drehung aus der Hüfte. Näher kommt keine Übung an den Schlag.'],
+  plank: ['fuehren', 'Tief am Ball bleibt der Rücken flach. Ein fester Bauch hält das über das ganze Spiel.'],
+  seitstuetz: ['abfangen', 'Du bist weit zur Seite gestreckt und fällst trotzdem nicht um. Das hält die seitliche Rumpfmuskulatur.'],
+  pallof_press: ['block', 'Der Ball schlägt gegen den Schläger und will dich verdrehen. Der Rumpf hält dagegen.'],
+  weltbeste_dehnung: ['abfangen', 'Öffnet Hüfte und Leiste für den weiten Schritt zum Pass.'],
+  laufen: ['lauf', 'Verteidiger stehen am längsten auf dem Feld. Gute Grundlage heißt: Du kommst auch in den letzten Minuten zurück.'],
+  intervalle_4x4: ['lauf', 'Vier harte Minuten am Stück, viermal. So sprintest du auch im letzten Viertel noch zurück.'],
   intervalle_15_15: ['lauf', 'Kurz schnell, kurz locker, immer wieder. Das ist der Rhythmus im Spiel.'],
-  sprints: ['antritt', 'Volle Sprints mit kurzer Pause, wie bei Kontern direkt hintereinander.'],
+  sprints: ['antritt', 'Voller Antritt, kurze Pause, gleich noch mal. Wie bei mehreren Kontern hintereinander.'],
 };
 
-/** Passende Szene zu einer Übung. Für eigene Übungen die mit den meisten gemeinsamen Muskeln. */
+/** Passende Bewegung zu einer Übung oder null. Eigene Übungen haben keine, weil die App nicht weiß, wie sie aussehen. */
 export function fuersHockey(id) {
-  const u = uebung(id), f = FUER[u.id];
-  let s = f?.[0];
-  if (!s) {
-    const wert = k => Object.entries(u.muskeln).reduce((x, [m, w]) => x + w * (SZENEN[k].muskeln[m] ?? 0), 0);
-    s = Object.keys(SZENEN).reduce((a, k) => (wert(k) > wert(a) ? k : a));
-    if (!wert(s)) return null;
-  }
-  const z = SZENEN[s], gleich = Object.keys(z.muskeln).filter(m => u.muskeln[m]).sort((a, b) => u.muskeln[b] - u.muskeln[a] || z.muskeln[b] - z.muskeln[a]);
-  return { szene: s, bewegung: 'hockey_' + s, name: z.name, kurz: z.kurz, muskeln: z.muskeln, gleich, satz: f?.[1] ?? `Trainiert ${gleich.slice(0, 2).map(m => MUSKELN[m]).join(' und ')}. Das brauchst du hier auch.` };
+  const u = uebung(id), f = FUER[u.id] ?? FUER[u.wie];
+  if (!f) return null;
+  const [s, satz] = f, z = SZENEN[s], gleich = Object.keys(z.muskeln).filter(m => u.muskeln[m]).sort((a, b) => u.muskeln[b] - u.muskeln[a] || z.muskeln[b] - z.muskeln[a]);
+  return { szene: s, bewegung: 'hockey_' + s, name: z.name, muskeln: z.muskeln, gleich, nurHier: Object.keys(u.muskeln).filter(m => !z.muskeln[m]), satz };
 }

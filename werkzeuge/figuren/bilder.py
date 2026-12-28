@@ -4,7 +4,7 @@ import numpy as np, bpy
 from mathutils import Vector, Matrix
 from pose import Skelett, haut, dreh, ein
 from bewegungen import U
-import hockey
+
 from muskeln import GRUPPEN
 hier = os.path.dirname(os.path.abspath(__file__))
 MAT = dict(stahl=((.62, .63, .66), .28, 1), scheibe=((.030, .031, .036), .50, 0), scheibenring=((.085, .087, .095), .45, 0), polster=((.040, .041, .048), .55, 0), gestell=((.13, .133, .145), .42, .5), seil=((.10, .10, .11), .5, 0), griff=((.045, .045, .05), .6, 0), holz=((.20, .15, .105), .6, 0), ball=((.055, .056, .065), .6, 0), matte=((.050, .055, .072), .8, 0), band=((.75, .28, .05), .5, 0), schlaeger=((.62, .64, .68), .35, 0), schlaegergriff=((.05, .30, .75), .6, 0), hockeyball=((.90, .90, .88), .4, 0))

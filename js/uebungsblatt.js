@@ -14,14 +14,16 @@ import * as S from './stand.js';
 
 export const farben = u => Object.fromEntries(Object.entries(u.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.gruen, wert: 1 } : { farbe: GLUT.gruen2, wert: .8 }]));
 /** Auf dem Feld: Grün ist, was die Übung trainiert. Blau arbeitet dort außerdem. */
-export const hockeyFarben = h => Object.fromEntries(Object.entries(h.muskeln).map(([m, w]) => [m, h.gleich.includes(m) ? { farbe: GLUT.gruen, wert: 1 } : w === 1 ? { farbe: GLUT.blau, wert: .85 } : { farbe: GLUT.blau2, wert: .8 }]));
+export const hockeyFarben = h => ({ ...Object.fromEntries(h.nurHier.map(m => [m, { farbe: GLUT.gruen, wert: .9 }])), ...Object.fromEntries(Object.entries(h.muskeln).map(([m, w]) => [m, h.gleich.includes(m) ? { farbe: GLUT.gruen, wert: 1, beide: true } : w === 1 ? { farbe: GLUT.blau, wert: .85 } : { farbe: GLUT.blau2, wert: .8 }])) });
+/** Was die Farben heißen. Nur, was auch zu sehen ist. */
+export const hockeyLegende = h => html`<p class="legende">${h.gleich.length ? html`<span class="gb">hier trainiert und im Hockey gebraucht</span>` : ''}${h.nurHier.length ? html`<span class="gr">nur hier trainiert</span>` : ''}<span class="bl">arbeitet im Hockey mit</span></p>`;
 const video = u => (S.plan().videos ?? []).find(v => v.id === u.id)?.link;
 
 export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
   const u = uebung(id), ziel = wdh ?? u.wdh, h = fuersHockey(id);
   let a3 = null, feld = false;
-  const muskelzeile = () => (feld ? html`<p class="feldsatz"><b>${h.name}</b>${h.satz}</p><p class="legende"><span class="gr">trainierst du hier</span><span class="bl">arbeitet mit</span></p>` : '')
-    + html`<div class="muskelzeile">${feld ? [...h.gleich.map(m => html`<span class="haupt">${MUSKELN[m]}</span>`), ...Object.keys(h.muskeln).filter(m => h.muskeln[m] === 1 && !h.gleich.includes(m)).map(m => html`<span class="feld">${MUSKELN[m]}</span>`)] : Object.entries(u.muskeln).sort((x, y) => y[1] - x[1]).map(([m, w]) => html`<span class="${w === 1 ? 'haupt' : ''}">${MUSKELN[m]}</span>`)}</div>`;
+  const muskelzeile = () => (feld ? html`<p class="feldsatz"><b>${h.name}</b>${h.satz}</p>${hockeyLegende(h)}` : '')
+    + html`<div class="muskelzeile">${feld ? [...h.gleich.map(m => html`<span class="beide">${MUSKELN[m]}</span>`), ...h.nurHier.map(m => html`<span class="haupt">${MUSKELN[m]}</span>`), ...Object.keys(h.muskeln).filter(m => h.muskeln[m] === 1 && !h.gleich.includes(m)).map(m => html`<span class="blau_">${MUSKELN[m]}</span>`)] : Object.entries(u.muskeln).sort((x, y) => y[1] - x[1]).map(([m, w]) => html`<span class="${w === 1 ? 'haupt' : ''}">${MUSKELN[m]}</span>`)}</div>`;
   const v = () => S.verlaufVon(id);
   const b = blatt({
     titel: u.name, art: 'uebungsblatt', dateien: ['training', 'plan'], beimZu: () => a3?.weg(),
@@ -51,12 +53,12 @@ export function zeigeUebung(id, { wdh, teil = 'so' } = {}) {
     if (f && !!f.dataset.feld !== feld) {
       feld = !feld; for (const k of $$('[data-feld]', b.el)) k.setAttribute('aria-pressed', String(!!k.dataset.feld === feld));
       $('[data-muskeln]', b.el).innerHTML = String(muskelzeile()); $('.vtipp', b.el)?.remove();
-      if (a3) { a3.uebung(feld ? h.bewegung : bewegungVon(id)); a3.muskeln(feld ? hockeyFarben(h) : farben(u)); a3.laufe(true); spielKnopf(); }
+      if (a3) { a3.uebung(feld ? h.bewegung : bewegungVon(id))?.catch(() => meldung('Die Hockey-Bewegung lädt gerade nicht. Prüf die Verbindung.')); a3.muskeln(feld ? hockeyFarben(h) : farben(u)); a3.laufe(true); spielKnopf(); }
     }
     if (e.target.closest('[data-spiel]') && a3) { a3.laufe(!a3.laeuft); spielKnopf(); }
     if (e.target.closest('[data-video]')) formular({ titel: 'Video-Link', felder: [{ name: 'link', text: 'https://…' }], werte: { link: video(u) ?? '' }, speichern: w => { if (w.link && !/^https:\/\//.test(w.link)) return 'Der Link muss mit https:// anfangen.'; const l = (S.plan().videos ?? []).filter(x => x.id !== u.id); S.setzePlan({ videos: w.link ? [...l, { id: u.id, link: w.link }] : l }, false); b.zu(); zeigeUebung(id, { wdh }); } });
   });
-  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: bewegungVon(id), muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); if (feld) { a3.uebung(h.bewegung); a3.muskeln(hockeyFarben(h), true); } setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
+  if (hatBild(id) && kann3d()) setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: bewegungVon(id), muskeln: farben(u), bewegt: false }); if (!b.el.isConnected) return a3.weg(); if (feld) { a3.uebung(h.bewegung)?.catch(() => {}); a3.muskeln(hockeyFarben(h), true); } setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 200); } catch { $('[data-spiel]', b.el)?.remove(); } }, 320);
   if (teil === 'verlauf') setTimeout(() => $('[data-verlauf]', b.el)?.scrollIntoView({ block: 'start' }), 60);
   return b;
 }
