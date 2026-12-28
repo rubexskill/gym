@@ -4,7 +4,7 @@ const CACHE = `gym-v${VERSION}`, BILDER = 'gym-bilder-v1';
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'bilder/koerper.webp', 'daten/uebungen.json', 'daten/modell.bin', 'daten/bewegungen.json', 'daten/hockey.json',
-  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'eintraege', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'intervall', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'profil', 'puls', 'quellen', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'tastatur', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'uhr', 'version', 'werte', 'zeit', 'zielrechnung', 'zonen', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'eintraege', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'intervall', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'profil', 'puls', 'quellen', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'tastatur', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'uhr', 'version', 'werte', 'zeit', 'zielrechnung', 'zusammenfassung', 'zonen', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
 ];
 const kopie = (c, l) => c.addAll(l.map(d => new Request(d, { cache: 'reload' })));
 

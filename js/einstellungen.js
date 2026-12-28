@@ -55,7 +55,8 @@ aktionen.einstellungen = () => {
           <div class="gzl"><span class="links">Wochenziel für die Serie<small>Hockey und Läufe zählen mit</small></span>${zaehler('streakZiel', S.wochenZiel(), 1, 7)}</div>
           <label class="gzl"><span class="links">Ton am Ende der Pause</span><input class="schalter" type="checkbox" role="switch" name="ton" ${geraet.hole('ton') === false ? '' : 'checked'}></label>
           <label class="gzl"><span class="links">Übungen im Training bewegen<small>Aus spart Akku</small></span><input class="schalter" type="checkbox" role="switch" name="drei" ${geraet.hole('kein3d') ? '' : 'checked'}></label></div>
-        <h3>Claude-App</h3><div class="gruppe"><label class="zfeld"><span>Link zu deinem Projekt „Fitness Coach“</span><input name="projekt" type="url" inputmode="url" placeholder="https://claude.ai/project/…" value="${geraet.hole('projekt', '')}" autocomplete="off"></label></div>
+        <h3>Claude-App</h3><div class="gruppe"><label class="zfeld"><span>Trainer-Chat-Link</span><input name="chatLink" type="url" inputmode="url" placeholder="https://claude.ai/chat/…" value="${geraet.hole('chatLink', '')}" autocomplete="off" autocapitalize="off"></label></div>
+        <p class="hinweis">Für „Live reden“: ein eigener Chat bei Claude. Die Adresse aus Safari kopieren (claude.ai/chat/…), nicht „Teilen“.</p>
         <p class="hinweis mitte">Gym · Version ${VERSION}<br><small>${masseText()}</small></p>`;
     },
   });
@@ -91,7 +92,10 @@ aktionen.einstellungen = () => {
   el.addEventListener('change', e => {
     if (e.target.name === 'ton') geraet.setze('ton', e.target.checked ? null : false);
     if (e.target.name === 'drei') geraet.setze('kein3d', e.target.checked ? null : true);
-    if (e.target.name === 'projekt') { const v = e.target.value.trim(); if (v && !/^https:\/\/claude\.ai\//.test(v)) return meldung('Der Link muss mit https://claude.ai/ anfangen'); geraet.setze('projekt', v || null); meldung('Gemerkt'); }
+    if (e.target.name === 'chatLink') { let v = e.target.value.trim(); if (v.startsWith('claude.ai/')) v = 'https://' + v;
+      if (v && /^https:\/\/claude\.ai\/share\//.test(v)) return meldung('Das ist ein geteilter Link, darin kann man nicht schreiben. Nimm die Adresse claude.ai/chat/…', null, 7000);
+      if (v && !/^https:\/\/claude\.ai\/chat\/[\w-]+/.test(v)) return meldung('Der Link muss mit https://claude.ai/chat/ anfangen', null, 5000);
+      geraet.setze('chatLink', v || null); geraet.setze('projekt', null); meldung('Gemerkt'); }
   });
 };
 /** Adresse für den Kurzbefehl. Enthält Schlüssel, deshalb nur kopieren, nie anzeigen. */

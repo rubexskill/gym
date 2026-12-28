@@ -20,6 +20,7 @@ const probe = (start) => `(() => {
   addEventListener('unhandledrejection', e => __fehler.push('Promise: ' + String(e.reason)));
   const alt = console.error; console.error = (...a) => { __fehler.push(a.join(' ')); alt(...a); };
   Object.defineProperty(navigator, 'standalone', { value: true });
+if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {});   // sonst fängt er beim nächsten Laden den Rahmen ab
   const D = Date, off = D.parse(${JSON.stringify(ZEIT)}) - D.now();
   class F extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }
   window.Date = F;
@@ -63,7 +64,7 @@ export async function starte() {
   const js = (code, ...args) => ruf('POST', S + '/execute/sync', { script: code, args });
   await ruf('POST', S + '/window/rect', { width: 600, height: 1000 });
   const fahre = async (start, ziel = '') => {
-    web.setze(start); await ruf('POST', S + '/frame', { id: null }).catch(() => {});
+    web.setze(start); await ruf('POST', S + '/frame/parent', {}).catch(() => {});
     await ruf('POST', S + '/url', { url: web.url + '_rahmen.html' }); await js('localStorage.clear()');
     await js('document.getElementById("r").src = arguments[0]', web.url + 'index.html' + ziel); await warte(300);
     await ruf('POST', S + '/frame', { id: 0 });

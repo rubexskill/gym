@@ -9,6 +9,11 @@ Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur
 - Beep-Test, Dunken, Ausdauer, Sprungkraft, Muskeln, Schnelligkeit. Jede Karte öffnet Details, „Ziel und Termin ändern“ setzt Zahl und Datum. Das Dunk-Ziel rechnet die App aus der Reichhöhe, bei Muskeln zählt sie die Sätze.
 - Nebenbei behoben: Mit einem Ziel und guter Erholung wäre „Heute“ seit Version 8 nicht mehr fertig gezeichnet worden.
 
+### „Live reden“ (Punkt 4)
+- Zahnrad → **Trainer-Chat-Link** (claude.ai/chat/…). Ein Tipp auf „Jetzt live reden“ kopiert eine kurze Zusammenfassung (Ziele, 7 Tage Plan, letzte Trainings, letzte Hinweise) und öffnet den Chat.
+- Sätze mit Puls, HRV, Schlaf oder Körpergewicht bleiben weg, die Reichhöhe auch.
+- Ohne Link erklärt die App, wie man ihn bekommt. Das alte Projekt „Fitness Coach“ wird nicht mehr geöffnet.
+
 ## Trainer trägt ein (Version 6)
 - Der Trainer schlägt Tests, Trainings, Hockey und Angaben (Größe, Reichhöhe, Gewicht, Position) direkt unter seiner Antwort vor. „Eintragen“ oder „Nein“, danach steht „vom Trainer“ dabei und „Rückgängig“ geht jederzeit.
 - Unklare Werte lehnt das Werkzeug ab, dann fragt der Trainer nach. Der Prompt bleibt gleich, alles Neue steht in der Anleitung, die der Auftrag jedes Mal liest.
@@ -174,9 +179,10 @@ Erst nach Teil B.
 
 Die Knöpfe können inzwischen etwas anders heißen (Stand der Anleitung: 27.12.2026). Jeder Lauf verbraucht etwas von deinem Claude-Limit, ohne Neues nur sehr wenig. Wird es zu viel, nimm `7-22/2` statt `7-22` für alle zwei Stunden.
 
-## D. Projekt „Fitness Coach“
-1. In der Claude-App das Projekt öffnen und den Text unten bei den Projekt-Anweisungen einfügen.
-2. Den Link des Projekts kopieren und in der Gym-App unter **Zahnrad** → „Claude-App“ einfügen. Jetzt führt „Jetzt live reden“ dorthin.
+## D. Trainer-Chat für „Live reden“
+1. In **Safari** claude.ai öffnen, einen neuen Chat anfangen und den Text unten als erste Nachricht schicken.
+2. Die Adresse oben kopieren (claude.ai/chat/…). Nicht „Teilen“, das gibt einen Link, in dem man nicht schreiben kann.
+3. In der Gym-App: **Zahnrad** → „Trainer-Chat-Link“ einfügen. Jetzt führt „Jetzt live reden“ dorthin, die Zusammenfassung fügst du im Chat ein.
 
 ```
 Du bist mein Trainer für Kraft, Hockey und Sprungkraft. Antworte auf Deutsch, kurz, konkret und ehrlich, mit Grund.

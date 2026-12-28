@@ -158,3 +158,11 @@ test('Verteidiger: Rolle in Halle und Feld bestimmt Lauf und Kraft, je nach Jahr
   assert.equal(F.position({ position: 'abwehr' }, '2027-01-10').rolle, undefined); assert.equal(F.position({}, '2027-01-10'), null);
   for (const w of Object.values(F.ROLLEN)) for (const x of Object.values(w)) { for (const z of x.szenen) assert.ok(H.SZENEN[z], z); assert.ok(ALLE.some(u => u.id === x.lauf) && ALLE.some(u => u.id === x.kraft)); }
 });
+
+test('Zusammenfassung für „Live reden“: ohne Gesundheitswerte, mit Zielen und Plan', async () => {
+  const { zusammenfassung, ohneWerte } = await import('../js/zusammenfassung.js');
+  assert.equal(ohneWerte('Dein Puls lag bei 162. Lauf morgen locker.\nDeine HRV ist 31 ms und du hast 5 Std geschlafen.\nGewicht halten, 3 Sätze.'), 'Lauf morgen locker.\nGewicht halten, 3 Sätze.');
+  assert.equal(ohneWerte('Du wiegst 78 kg.'), '');
+  const t = zusammenfassung({ stand: '8. März', ziele: ['Beep-Test: jetzt Level 7'], tage: ['Heute: Push'], trainings: [], hinweise: ['Schlaf nur 5 Std.', 'Mehr Rücken.'] });
+  assert.match(t, /Ziele:\n- Beep-Test: jetzt Level 7/); assert.match(t, /Plan der nächsten Tage:\n- Heute: Push/); assert.match(t, /- Mehr Rücken\./); assert.doesNotMatch(t, /Schlaf|Letzte Trainings/);
+});

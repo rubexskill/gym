@@ -402,3 +402,25 @@ gruppe('Ziele', async t => {
     assert.match(await text(s, '#h-form'), /Guter Tag für deinen Test: Beep-Test/); assert.ok((await text(s, '#h-rat')).length > 0, 'Seite bis unten gezeichnet'); await zu(s);
   });
 });
+
+gruppe('Live reden', async t => {
+  const merke = s => s.evaluate(() => { window.__kopie = []; window.__auf = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: x => { window.__kopie.push(x); return window.__verboten ? Promise.reject(new Error('nein')) : Promise.resolve(); } } }); HTMLAnchorElement.prototype.click = function () { window.__auf.push(this.href); }; });
+  t.test('ohne Link erklärt die App den Weg, mit Link: kopieren, öffnen, Hinweis; keine Gesundheitswerte', async () => {
+    const a = alles(); a.daten.ziele = { prioritaeten: [], ziele: sechsZiele() }; a.daten.koerper = { werte: [], profil: [{ id: 'reichhoehe', wert: 231 }] };
+    a.daten.trainer.nachrichten.push({ id: 'h1', von: 'trainer', zeit: a.daten.trainer.nachrichten.at(-1)?.zeit ?? '2027-03-08T09:00:00Z', text: 'Deine HRV ist heute 31 ms. Mach den Lauf locker.' });
+    const s = await auf(IPHONE, { daten: a.daten, geraet: { dash, projekt: 'https://claude.ai/project/alt' } }); await merke(s);
+    await k(s, '#leiste [data-wert=trainer]'); await k(s, '[data-akt=liveReden]', 900);
+    assert.match(await text(s, '.blatt'), /claude\.ai\/chat/); assert.deepEqual(await s.evaluate(() => window.__auf), [], 'nichts Altes geöffnet');
+    await k(s, '.blatt [data-einst]', 1200); const feld = '.blatt [name=chatLink]';
+    await setze(s, feld, 'https://claude.ai/share/abc'); await s.evaluate(f => document.querySelector(f).dispatchEvent(new Event('change', { bubbles: true })), feld);
+    assert.match(await text(s, '#meldung'), /geteilter Link/);
+    await setze(s, feld, 'claude.ai/chat/1234-abcd'); await s.evaluate(f => document.querySelector(f).dispatchEvent(new Event('change', { bubbles: true })), feld);
+    await k(s, '.blatt [data-zu]', 900); await k(s, '[data-akt=liveReden]', 400);
+    assert.deepEqual(await s.evaluate(() => window.__auf), ['https://claude.ai/chat/1234-abcd']); assert.match(await text(s, '#meldung'), /Zusammenfassung kopiert – im Chat einfügen/);
+    const kopie = await s.evaluate(() => window.__kopie.at(-1));
+    for (const x of [/Ziele:/, /Beep-Test: noch nicht gemessen/, /Dunken: jetzt 44 cm/, /Plan der nächsten Tage:\n- Heute/, /Letzte Trainings:\n- /, /Mach den Lauf locker/]) assert.match(kopie, x);
+    assert.doesNotMatch(kopie, /HRV|Reichhöhe|231|90 cm/);
+    // Kopieren verboten: Text steht zum Selbstkopieren da
+    await s.evaluate(() => { window.__verboten = 1; }); await k(s, '[data-akt=liveReden]', 900); assert.match(await s.evaluate(() => document.querySelector('.kopierfeld')?.value ?? ''), /Ziele:/); await zu(s);
+  });
+});

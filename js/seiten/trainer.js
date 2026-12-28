@@ -2,13 +2,17 @@
 import { $, html, zeige, ICON, roh, esc, zahl } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { tasten, beiTasten } from '../tastatur.js';
-import { meldung, menue, formular } from '../blatt.js';
+import { meldung, menue, formular, blatt } from '../blatt.js';
+import { zusammenfassung } from '../zusammenfassung.js';
+import { messungen, kleinerIstBesser } from '../zielrechnung.js';
+import { uebung, kurzName } from '../uebungen.js';
+import { kg, satzText } from '../logik.js';
 import { pruefeAngabe } from '../werte.js';
 import { tresor } from '../tresor.js';
 import { schluessel } from '../github.js';
 import { geraet, hole, speichere } from '../speicher.js';
 import { tagName } from '../planer.js';
-import { tag, uhr, plusTage } from '../zeit.js';
+import { tag, uhr, plusTage, kurzesDatum, kurzZeit } from '../zeit.js';
 import { gleicheAlles } from '../sync.js';
 import { figur } from '../bausteine.js';
 import { eintragKarten } from '../eintraege.js';
@@ -60,4 +64,47 @@ const gelesen = () => { const z = nachrichten().filter(n => n.von === 'trainer')
 const unten = (el, weich = true) => requestAnimationFrame(() => { const c = $('.chat', el); c?.scrollTo({ top: c.scrollHeight, behavior: weich ? 'smooth' : 'auto' }); });
 export const auf = el => { unten(el, false); if (schluessel()) gleicheAlles(); };
 aktionen.chatFrage = b => { const t = $('#trainer textarea'); t.value = b.textContent; t.dispatchEvent(new Event('input')); t.focus(); };
-aktionen.liveReden = () => { const l = geraet.hole('projekt', '') || 'https://claude.ai/projects'; if (!geraet.hole('projekt', '')) meldung('Tipp: In den Einstellungen kannst du dein Projekt direkt verlinken', null, 4500); const a = Object.assign(document.createElement('a'), { href: l, target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); };
+// ── Live reden: Zusammenfassung kopieren, dann den eigenen Trainer-Chat öffnen ──
+function meinStand() {
+  const h = S.heute(), dt = t => kurzesDatum(t), zahlText = (w, e) => (e === 'Level' ? `Level ${kg(w)}` : `${kg(w)} ${e}`);
+  const ziele = S.ziele().map(S.zielAnsicht).map(z => {
+    const m = messungen(z, { tests: S.training().tests, einheiten: S.einheiten() }).map(x => x.wert);
+    if (z.art === 'muskeln') return `${z.titel}: ${m.length ? `${S.muskeln().anzahl} von ${z.ziel} Muskelgruppen mit 10 Sätzen pro Woche` : 'noch kein Training'}`;
+    const best = m.length ? (kleinerIstBesser(z) ? Math.min(...m) : Math.max(...m)) : z.start;
+    // Das Dunk-Ziel steckt voller Körpermaße: nur der Sprung
+    const soll = z.art !== 'dunk' && z.ziel != null ? `, Ziel ${zahlText(z.ziel, z.einheit)}` : '';
+    return `${z.titel}: ${best != null ? `jetzt ${zahlText(best, z.einheit)}` : 'noch nicht gemessen'}${soll}${z.bis ? ` bis ${dt(z.bis)}` : ''}`;
+  });
+  const tage = Array.from({ length: 7 }, (_, i) => plusTage(h, i)).map(t => {
+    const x = S.woche(t).find(y => y.datum === t), e = x.einheit;
+    return `${tagName(t, h)}, ${dt(t)}: ${[...x.sport.map(s => (s.spiel ? s.titel || 'Spiel' : s.art) + (s.zeit ? ` ${kurzZeit(s.zeit)} Uhr` : '')), e && `${e.name} (${e.uebungen.map(y => kurzName(y.uebung)).join(', ')})`].filter(Boolean).join(' + ') || 'frei'}`;
+  });
+  const trainings = [...S.einheiten()].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 5).map(e => `${dt(e.datum)} ${e.name}: ${e.uebungen.map(x => `${kurzName(x.uebung)} ${x.saetze.filter(s => s.art !== 'w').map(s => satzText(uebung(x.uebung), s)).join(', ')}`).join('; ')}`);
+  const sport = Array.from({ length: 14 }, (_, i) => plusTage(h, -i)).flatMap(t => S.getanAm(t).sport.map(s => `${dt(t)} ${s.art || 'Sport'}`)).slice(0, 5);
+  const hinweise = [...nachrichten().filter(n => n.von === 'trainer').slice(-3).map(n => n.text), S.claudeTipp()?.text, ...S.vorschlaege().slice(0, 3).map(v => `${v.titel}. ${v.text}`)].filter(Boolean);
+  return zusammenfassung({ stand: dt(h), ziele, prioritaeten: S.prioritaeten().map(p => p.name), tage, trainings, sport, hinweise });
+}
+const oeffne = href => { const a = Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); };
+const kopiert = () => meldung('Zusammenfassung kopiert – im Chat einfügen.', null, 9000);
+function vonHand(text, link) {
+  const b = blatt({ titel: 'Live reden', inhalt: html`<p class="hinweis">Das Kopieren ging nicht von allein. Tipp auf „Kopieren“ oder markiere den Text.</p><textarea class="kopierfeld" readonly rows="10">${text}</textarea><div class="gruppe"><button class="gzl tat" data-kopie>Kopieren</button><button class="gzl tat" data-chat>Chat öffnen</button></div>` });
+  b.el.addEventListener('click', e => {
+    if (e.target.closest('[data-kopie]')) navigator.clipboard?.writeText(text).then(kopiert, () => { $('.kopierfeld', b.el).select(); meldung('Jetzt im Menü auf „Kopieren“ tippen'); });
+    if (e.target.closest('[data-chat]')) oeffne(link);
+  });
+}
+aktionen.liveReden = () => {
+  const link = geraet.hole('chatLink', '');
+  if (!link) { const b = blatt({ titel: 'Live reden', inhalt: html`<p class="fliess">Dafür braucht die App den Link zu deinem Trainer-Chat bei Claude. Einmal einrichten:</p>
+    <ol class="schritte"><li>Öffne in <b>Safari</b> claude.ai und melde dich an.</li><li>Fang einen neuen Chat an und schick eine Nachricht, zum Beispiel „Du bist mein Trainer“.</li><li>Kopiere oben die Adresse. Sie sieht so aus: claude.ai/chat/…</li><li>Füge sie hier in der App unter „Trainer-Chat-Link“ ein.</li></ol>
+    <div class="gruppe"><button class="gzl tat" data-einst>Zu den Einstellungen</button></div>` });
+    b.el.addEventListener('click', e => { if (e.target.closest('[data-einst]')) { b.zu(); setTimeout(() => aktionen.einstellungen(), 350); } });
+    return;
+  }
+  // Kopieren und Öffnen beides direkt im Tipp, sonst verweigert iOS
+  const text = meinStand();
+  const fertig = navigator.clipboard?.writeText(text);
+  if (!fertig) return vonHand(text, link);
+  fertig.then(kopiert, () => vonHand(text, link));
+  oeffne(link);
+};
