@@ -3,7 +3,7 @@ import { html, zeige, $, PFEIL } from './hilfe.js';
 import { istAusdauer } from './uebungen.js';
 import { POSITIONEN } from './profil.js';
 import { geraet, ersetze, LEER, kopie } from './speicher.js';
-import { schluessel } from './github.js';
+import { schluessel, zentrale, zweig } from './github.js';
 import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, pruefeTresor, pruefeGesundheit, fehlerText } from './sync.js';
 import { tresor, gesundheitsTresor, leiteGym, leiteGesundheit } from './tresor.js';
 import { wannWar, uhr } from './zeit.js';
@@ -44,6 +44,8 @@ aktionen.einstellungen = () => {
           : html`<form data-gym class="block"><p class="hinweis">Damit wird dein Training verschlüsselt, bevor es in die Zentrale geht. Nimm ein neues, langes Passwort (mindestens 12 Zeichen), nicht das vom Dashboard. Auf jedem Gerät dasselbe. Vergessen heißt: Die Daten in der Zentrale sind nicht mehr lesbar.</p><input class="eingabe" type="password" name="pw" placeholder="Gym-Passwort" autocomplete="new-password" aria-label="Gym-Passwort">${FEHLER}<button class="knopf blau">Einrichten</button></form>`}` : ''}
         ${da && tresor() ? html`<h3>3. Athlytic</h3>${gesundheitsTresor() ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>Kommt über den Kurzbefehl des Dashboards</small></span></div><button class="gzl" data-gesweg><span class="links rottext">Trennen</span></button></div>`
           : html`<form data-ges class="block"><p class="hinweis">Einmal das <b>Gesundheits-Passwort vom Dashboard</b> eingeben. Die App liest damit die Werte, die dein Kurzbefehl schon sammelt. Ein Gerät reicht, die anderen bekommen eine verschlüsselte Kopie.</p><input class="eingabe" type="password" name="pw" placeholder="Gesundheits-Passwort" autocomplete="off" aria-label="Gesundheits-Passwort">${FEHLER}<button class="knopf blau">Verbinden</button></form>`}` : ''}
+        ${da && tresor() ? html`<h3>4. Trainings von der Uhr</h3><p class="hinweis">${gesundheitsTresor() || S.training().einheiten.some(e => e.uhr) ? 'Läuft über Athlytic von selbst: Lauf, Krafttraining und Hockey tragen sich ein, sobald der Kurzbefehl des Dashboards gelaufen ist.' : 'Verbinde zuerst Athlytic, dann tragen sich Lauf, Krafttraining und Hockey selbst ein.'} Mit einem eigenen Kurzbefehl kommen Strecke, Puls und Kalorien dazu, und es geht gleich nach dem Training.</p>
+          <div class="gruppe"><button class="gzl" data-adresse><span class="links blautext">Adresse für den Kurzbefehl kopieren<small>Enthält deine Schlüssel. Nur dort einfügen.</small></span></button><button class="gzl" data-akt="uhrAnleitung"><span class="links">Schritt für Schritt</span>${PFEIL}</button></div>` : ''}
         <h3>Training</h3><div class="gruppe">
           <div class="gzl"><span class="links">Krafteinheiten pro Woche</span>${zaehler('proWoche', p.proWoche ?? S.plan().einheiten.filter(e => !istAusdauer(e)).length, 1, 6)}</div>
           <div class="gzl"><span class="links">Läufe pro Woche<small>${p.ausdauer == null ? 'Automatisch: 1 bis 2, je nach Hockey' : 'Fest eingestellt'}</small></span>${zaehler('ausdauer', p.ausdauer ?? -1, -1, 3, p.ausdauer ?? 'Auto')}</div>
@@ -78,6 +80,7 @@ aktionen.einstellungen = () => {
   el.addEventListener('click', e => {
     const h = s => e.target.closest(s);
     if (h('[data-jetzt]')) gleicheAlles();
+    if (h('[data-adresse]')) navigator.clipboard.writeText(kurzbefehlAdresse()).then(() => meldung('Kopiert. Jetzt im Kurzbefehl einsetzen.'), () => meldung('Kopieren ging nicht. Tipp noch einmal.'));
     if (h('[data-raus]')) { geraet.setze('token', null); offen.neu(); gleicheAlles(); }
     if (h('[data-gymweg]')) { geraet.setze('tresor', null); offen.neu(); }
     if (h('[data-gesweg]')) { geraet.setze('tresorGesundheit', null); ersetze('athlytic', kopie(LEER.athlytic)); geraet.setze('dashSha', { ...geraet.hole('dashSha', {}), gesundheit: null }); offen.neu(); }
@@ -89,4 +92,9 @@ aktionen.einstellungen = () => {
     if (e.target.name === 'projekt') { const v = e.target.value.trim(); if (v && !/^https:\/\/claude\.ai\//.test(v)) return meldung('Der Link muss mit https://claude.ai/ anfangen'); geraet.setze('projekt', v || null); meldung('Gemerkt'); }
   });
 };
+/** Adresse für den Kurzbefehl. Enthält Schlüssel, deshalb nur kopieren, nie anzeigen. */
+export const kurzbefehlAdresse = () => new URL('kurzbefehl.html', location.href.split(/[?#]/)[0]).href + '#' + btoa(JSON.stringify({ t: schluessel(), s: tresor(), r: zentrale(), z: zweig() })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '~';
+aktionen.uhrAnleitung = () => blatt({ titel: 'Trainings von der Uhr', inhalt: html`<p class="fliess">Einmal einrichten, etwa fünf Minuten. In der App „Kurzbefehle“:</p>
+  <ol class="so">${['Tipp auf + und nenn den Kurzbefehl „Gym“.', 'Aktion „Trainings suchen“ dazu. Gibt es die nicht, nimm „Health-Messungen suchen“ und als Typ „Trainings“. Filter: Startdatum in den letzten 3 Tagen.', 'Aktion „Mit jedem wiederholen“ dazu, für die gefundenen Trainings.', 'In die Wiederholung kommt die Aktion „Text“. Setz dort aus „Objekt der Wiederholung“ diese Angaben ein, jede mit einem | dazwischen: Trainingsart | Startdatum | Dauer | Strecke | Energie | Durchschnittliche Herzfrequenz. Fehlt etwas in der Auswahl, lass es weg. Die ersten drei sind nötig.', 'Tipp beim Startdatum auf das Feld und stell Datum und Uhrzeit ein.', 'Nach der Wiederholung: Aktion „Text kombinieren“ mit den Ergebnissen der Wiederholung, Trennzeichen „Neue Zeilen“.', 'Aktion „URL codieren“ mit dem kombinierten Text.', 'Aktion „URL“: Füge die kopierte Adresse ein und häng direkt dahinter den codierten Text an.', 'Aktion „Inhalte von Webseite abrufen“ und danach „Ergebnis anzeigen“. Starte ihn einmal und erlaube alles.', 'Steht dort ✓, geh auf Automation, +, „Apple Watch-Training“, „Endet“, „Sofort ausführen“ und wähle „Gym“.'].map(x => html`<li>${x}</li>`)}</ol>
+  <p class="hinweis">Ist das iPhone gesperrt, darf kein Kurzbefehl Health lesen. Dann holt der nächste Lauf alles nach, doppelt wird nichts. Praktisch: Häng „Gym“ zusätzlich an die Automationen, die schon den Kurzbefehl vom Dashboard starten. Welche Namen dein iOS zeigt, kann leicht abweichen. Auf einem echten iPhone haben wir das noch nicht getestet.</p>` });
 const zaehler = (n, w, min, max, text = w) => html`<span class="zaehler"><button type="button" data-z="${n}" data-w="${Math.max(min, w - 1)}" aria-label="weniger" ${w <= min ? 'disabled' : ''}>−</button><b class="ziffern">${text}</b><button type="button" data-z="${n}" data-w="${Math.min(max, w + 1)}" aria-label="mehr" ${w >= max ? 'disabled' : ''}>+</button></span>`;

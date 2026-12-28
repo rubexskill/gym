@@ -4,7 +4,7 @@ const CACHE = `gym-v${VERSION}`, BILDER = 'gym-bilder-v1';
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'bilder/koerper.webp', 'daten/uebungen.json', 'daten/modell.bin', 'daten/bewegungen.json', 'daten/hockey.json',
-  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'intervall', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'profil', 'quellen', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'tastatur', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'athlytic', 'bausteine', 'blatt', 'diagramm', 'einheit', 'einstellungen', 'geste', 'github', 'hilfe', 'hockey', 'hoehe', 'intervall', 'koerper3d', 'koerperkarte', 'krypto', 'logik', 'mischen', 'monatscheck', 'planer', 'profil', 'quellen', 'rand', 'ratgeber', 'sagseinfach', 'sortieren', 'speicher', 'stand', 'tastatur', 'sync', 'text', 'tresor', 'uebungen', 'uebungsblatt', 'uhr', 'version', 'zeit', 'zielrechnung', 'seiten/fortschritt', 'seiten/heute', 'seiten/plan', 'seiten/rat', 'seiten/trainer'].map(n => `js/${n}.js`),
 ];
 const kopie = (c, l) => c.addAll(l.map(d => new Request(d, { cache: 'reload' })));
 
@@ -25,6 +25,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // Nur die eigenen Dateien. GitHub geht immer direkt ins Netz und wird hier nie gespeichert.
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (/kurzbefehl\.(html|js)$/.test(u.pathname)) return;     // Seite für den iPhone-Kurzbefehl, immer frisch aus dem Netz
   const schluessel = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith((async () => {
     const c = await caches.open(u.pathname.includes('/bilder/uebungen/') ? BILDER : CACHE), da = await c.match(schluessel, { ignoreSearch: true });

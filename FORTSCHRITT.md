@@ -11,6 +11,17 @@ Version 4. Bauauftrag (v1), Feedback v2 und v3 und die Politur aus der Nacht sin
 - **Körper gegen Körper** zeigt die App bewusst nicht: Schieben mit Schulter oder Schläger ist im Hockey ein Foul. Deshalb zeigt Bankdrücken den Block mit beiden Händen.
 - Satz links abgeschnitten (iPad): In 9 Fenstergrößen ließ es sich nicht mehr nachstellen. Zur Sicherheit können sich die Flächen nicht mehr seitlich verschieben.
 
+## Verteidiger (Version 4)
+- Position „Verteidiger“ hat Rollen: Halle zu zweit (rechts oder links), Feld (außen, innen oder beides). Dazu typische Bewegungen zum Ansehen, passende Läufe und Beinübungen. Von November bis Februar zählt die Halle, sonst das Feld.
+- Für Verteidiger in der Halle haben wir keine Studie gefunden. Das steht auch so in der App.
+
+## Trainings von der Uhr (Version 4)
+- **Ohne neue Einrichtung:** Was Athlytic exportiert (Art, Beginn, Dauer, Belastung), trägt sich selbst ein, sobald der Kurzbefehl des Dashboards gelaufen ist.
+- **Mit eigenem Kurzbefehl** (Einstellungen, „Trainings von der Uhr“) kommen Strecke, Puls und Kalorien dazu, und es geht gleich nach dem Training. Die Seite `kurzbefehl.html` verschlüsselt auf dem iPhone und schreibt `gym-daten/uhr.json`.
+- **Zuordnung:** Lauf zur Hockey-Zeit = Hockey. Andere Läufe = geplanter Lauf oder „Lauf“. Krafttraining = geplante Einheit, erledigt, die Sätze trägst du ein. Gehen, Yoga und Ähnliches zählen nicht.
+- Doppeltes gibt es nicht, Gelöschtes kommt nicht wieder, eigene Einträge werden nur ergänzt. Rückwirkend gelten sieben Tage.
+- **Nicht auf dem echten iPhone getestet:** ob die Aktion „Trainings suchen“ da ist, wie iOS die Angaben schreibt und ob Athlytic Beginn und Art mitgibt.
+
 ## Politur (Version 3)
 Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von iPhone 15/16, iPhone SE und iPad Pro 11 und 13 (hoch und quer) als Home-Bildschirm-App.
 

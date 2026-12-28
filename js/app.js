@@ -5,6 +5,7 @@ import { $, $$, html, zeige, ICON } from './hilfe.js';
 import { aktionen } from './akt.js';
 import { ladeUebungen } from './uebungen.js';
 import { beiAenderung } from './speicher.js';
+import { meldung } from './blatt.js';
 import { starteSync, beiZustand, liefereStand } from './sync.js';
 import { spaeter, stille, istStill, nachRuhe } from './geste.js';
 import * as S from './stand.js';
@@ -64,7 +65,10 @@ const start = async () => {
   const sanft = () => (istStill() ? nachRuhe().then(zeichne) : zeichne());
   beiAenderung(sanft);
   beiEinheit(() => zeichne());
-  beiZustand((_, was) => { if (was === 'dash') { S.vergiss(); sanft(); } });
+  // Was die Uhr aufgezeichnet hat, trägt sich selbst ein: beim Start und sobald neue Daten da sind
+  let uhrWeg; const uhr = () => { clearTimeout(uhrWeg); uhrWeg = setTimeout(() => { const neu = S.uebernimmUhr(); if (neu.length) meldung(neu.length > 2 ? `Von der Uhr: ${neu.length} Trainings eingetragen` : `Von der Uhr: ${neu.join(' und ')}`); }, 400); };
+  beiZustand((_, was) => { if (was === 'dash') { S.vergiss(); sanft(); } if (was) uhr(); });
+  beiAenderung(n => { if (n === 'athlytic' || n === 'training') uhr(); }); uhr();
   liefereStand(S.standFuerClaude);
   starteSync();
   // Neuer Tag, während die App offen blieb

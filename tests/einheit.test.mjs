@@ -104,7 +104,7 @@ test('Serie und Balance', () => {
 test('Version: App und Service Worker passen zusammen, jede Datei ist offline dabei', async () => {
   const fs = await import('node:fs'), sw = fs.readFileSync('sw.js', 'utf8'), v = fs.readFileSync('js/version.js', 'utf8');
   assert.equal(/VERSION = (\d+)/.exec(sw)[1], /VERSION = (\d+)/.exec(v)[1]);
-  for (const f of [...fs.readdirSync('js'), ...fs.readdirSync('js/seiten').map(x => 'seiten/' + x)].filter(x => x.endsWith('.js'))) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f + ' fehlt im Service Worker');
+  for (const f of [...fs.readdirSync('js'), ...fs.readdirSync('js/seiten').map(x => 'seiten/' + x)].filter(x => x.endsWith('.js') && x !== 'kurzbefehl.js')) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f + ' fehlt im Service Worker');
   const { uebungen } = JSON.parse(fs.readFileSync('daten/uebungen.json')); for (const u of uebungen) for (const i of [0, 1]) assert.ok(fs.existsSync(`bilder/uebungen/${u.wie ?? u.id}-${i}.webp`), u.id);
 });
 test('Fürs Hockey: echte Bewegung, gemeinsamer Muskel, eigener Satz – und kein Reiter, wo es nicht passt', async () => {

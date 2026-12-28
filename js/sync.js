@@ -93,6 +93,13 @@ async function holeDashboard(da) {
   }
 }
 
+/** Trainings aus dem eigenen Kurzbefehl. Die Datei schreibt nur der Kurzbefehl, die App liest sie. */
+async function holeUhr(sha) {
+  if (!sha || !tresor() || sha === geraet.hole('uhrSha')) return;
+  const h = await lies('uhr', sha); if (!istHuelle(h)) return;
+  geraet.setze('uhr', ((await entschluessle('uhr', h)).trainings ?? []).slice(-60)); geraet.setze('uhrSha', sha); hoerer.forEach(f => f(zustand, 'uhr'));
+}
+
 /** Kurze Zahlen ohne Gesundheitswerte für den Trainer im Claude-Projekt. app.js liefert sie. */
 let standVon = null;
 export const liefereStand = f => { standVon = f; };
@@ -122,6 +129,7 @@ export function gleicheAlles() {
       const [da, dd] = await Promise.all([liste('gym-daten'), liste('dashboard-daten')]);
       await versuche(() => holeDashboard(dd));
       for (const n of DATEIEN) await versuche(() => gleicheAb(n, da[n]));
+      await versuche(() => holeUhr(da.uhr));
       await versuche(() => schreibeStand(da.stand));
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');
     } catch (e) { melde(e instanceof TypeError ? 'offline' : 'fehler', fehlerText(e)); }
@@ -135,7 +143,7 @@ export function gleicheAlles() {
 /** Liegt schon etwas Verschlüsseltes da? null = nein, true/false = Schlüssel passt / passt nicht. */
 export async function pruefeTresor(t) {
   const da = await liste('gym-daten');
-  for (const n of GEHEIM) {
+  for (const n of [...GEHEIM, 'uhr']) {
     const h = da[n] && await lies(n, da[n]);
     if (istHuelle(h)) try { await entschluessle(n, h, t); return true; } catch { return false; }
   }

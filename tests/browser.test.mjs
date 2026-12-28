@@ -299,3 +299,27 @@ gruppe('Hockey', async t => {
     const c = await s.evaluate(() => { const r = document.querySelector('.vorfuehrung canvas').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }), bild = async () => (await s.screenshot({ clip: c })).toString('base64'), eins = await bild(); await s.waitForTimeout(700); assert.notEqual(await bild(), eins, 'bewegt sich'); assert.deepEqual(s.fehler, []); await s.context().close();
   });
 });
+
+gruppe('Uhr', async t => {
+  const tresor = await leiteGym(PW, REPO);
+  t.test('Kurzbefehl legt Trainings verschlüsselt ab, Lauf und Hockey tragen sich ein, Sätze später dazu', async () => {
+    const g = new FalschesGitHub({ 'dashboard-daten/plan.json': '{}' }), a = alles(); a.daten.plan.tage = [{ id: TAG, einheit: 'push' }];
+    const s = await auf(IPHONE, { daten: a.daten, github: g, token: 'github_pat_test', geraet: { dash, tresor } }), fr = plus(TAG, -3), so = plus(TAG, -1);
+    const adresse = await s.evaluate(async () => (await import('/js/einstellungen.js')).kurzbefehlAdresse()); assert.match(adresse, /kurzbefehl\.html#[\w-]+~$/);
+    const text1 = [`Laufen Indoor | ${fr}T17:32:00 | 1:24:00 | 5,1 km | 640 kcal | 151 Schläge/min`, `Laufen Outdoor | ${so}T11:02:00 | 0:42:10 | 6,21 km | 410 kcal | 148 Schläge/min`, `Traditionelles Krafttraining | ${TAG}T14:00:00 | 0:51:00`].join('\n');
+    const p = await s.context().newPage(); await p.goto(adresse + encodeURIComponent(text1)); assert.match(await p.textContent('#aus'), /✓ Verschlüsselt angekommen: 3 Trainings/); assert.ok(!p.url().includes('#'), 'Schlüssel nicht im Verlauf');
+    await p.goto('about:blank'); await p.goto(adresse + encodeURIComponent(text1)); assert.match(await p.textContent('#aus'), /Schon da/); await p.goto('about:blank'); await p.goto(adresse); assert.match(await p.textContent('#aus'), /^✗ Kein Training erkannt/); await p.close();
+    assert.equal(g.schreiben.filter(([n]) => n.endsWith('uhr.json')).length, 1); assert.ok(!/Lauf|6.21|148/.test(g.dateien['gym-daten/uhr.json']));
+    await s.evaluate(() => dispatchEvent(new Event('online'))); await bis(s, async () => (await daten(s, 'training')).sport.some(x => x.uhr), 'eingetragen');
+    const d = await daten(s, 'training'); assert.deepEqual(d.sport.map(x => [x.datum, x.art, x.min]), [[fr, 'Hockey', 84]]); assert.equal(d.einheiten.find(e => e.id === `uhr-${so}-1102`).min, 42); assert.ok(d.einheiten.find(e => e.nurUhr && e.datum === TAG));
+    assert.match(await text(s, '#h-held'), /geschafft.*Push.*51 Min/); await k(s, '[data-akt=uhrSaetze]'); await k(s, '[data-akt=ehAufEnde]'); for (let i = 0; i < 4; i++) { await k(s, '[data-akt=ehSatzFertig]'); if (i < 3) await k(s, '[data-akt=ehPauseWeg]'); }     // erst Aufwärmsätze
+    await s.evaluate(async () => { (await import('/js/akt.js')).aktionen.ehFertig(); }); await w(s, 1500, 200); await s.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length && /^(Trotzdem )?[Bb]eenden/.test(b.textContent.trim())).at(-1)?.click()); await w(s, 1500, 200);
+    const h = (await daten(s, 'training')).einheiten.filter(e => e.datum === TAG); assert.deepEqual([h.length, h[0].min, h[0].uhr?.length, h[0].uebungen.length > 0, h[0].nurUhr], [1, 51, 1, true, undefined]);
+    await zu(s);
+  });
+  t.test('Athlytic reicht allein, Gelöschtes kommt nicht wieder, Anleitung öffnet', async () => {
+    const a = alles(), d = plus(TAG, -1); a.daten.athlytic.tage[d].trainings = [{ art: 'Running', min: 35, start: '10:00', last: 5.5 }]; const s = await auf(IPHONE, { daten: a.daten, github: new FalschesGitHub({}), token: 'github_pat_test', geraet: { dash, tresor } });
+    await bis(s, async () => (await daten(s, 'training')).einheiten.some(e => e.uhr), 'aus Athlytic'); await s.evaluate(async id => { (await import('/js/stand.js')).entferne('training', 'einheiten', id); }, `uhr-${d}-1000`); await w(s, 1500, 200); assert.ok(!(await daten(s, 'training')).einheiten.some(e => e.uhr));
+    await k(s, '[data-akt=einstellungen]'); assert.match(await text(s, '.blatt'), /Trainings von der Uhr/); await k(s, '[data-akt=uhrAnleitung]'); assert.match(await text(s, '.blatt'), /Apple Watch-Training/); await zu(s);
+  });
+});
