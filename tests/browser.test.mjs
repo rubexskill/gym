@@ -116,7 +116,7 @@ gruppe('Ausdauer', async t => {
   });
   t.test('Dauerlauf beenden zählt die gelaufene Zeit, Karte im Fortschritt', async () => {
     const s = await start(IPHONE, 'dauerlauf'); await k(s, '[data-akt=ehUhr]', 100); await k(s, '[data-akt=ehUhrVor]', 100); await w(s, 600e3); await k(s, '[data-akt=ehUhrEnde]', 300); await k(s, '[data-akt=ehFertig]', 700);
-    assert.ok(Math.abs((await daten(s, 'training')).einheiten.at(-1).uebungen[0].saetze[0].wdh - 600) < 5); await k(s, '.blatt [data-zu]'); await k(s, '#leiste [data-wert=fortschritt]'); assert.match(await text(s, '#fortschritt'), /Diese Woche 10 Min gelaufen/); await zu(s);
+    assert.ok(Math.abs((await daten(s, 'training')).einheiten.at(-1).uebungen[0].saetze[0].wdh - 600) < 5); await k(s, '.blatt [data-zu]'); await k(s, '#leiste [data-wert=fortschritt]'); assert.match(await text(s, '#fortschritt'), /Diese Woche: 10 Min gelaufen/); await zu(s);
   });
   t.test('Quellen und Position', async () => {
     const s = await auf(); await k(s, '#leiste [data-wert=plan]'); await k(s, '.belege [data-id=engel18]'); assert.match(await text(s, '.blatt'), /577 Sportler/); assert.match(await s.getAttribute('.blatt a.knopf', 'href'), /^https:\/\/pmc/); await k(s, '.blatt [data-zu]');
@@ -205,7 +205,7 @@ gruppe('Gerät', async t => {
     await k(s, '#leiste [data-wert=trainer]'); await s.focus('.schreiben textarea'); await s.evaluate(h => tastatur(h), H); await w(s, 500, 400);
     const u = await s.evaluate(() => { const r = document.querySelector('.schreiben').getBoundingClientRect(); return [r.top, r.bottom]; }); assert.ok(u[1] <= grenze + 1 && u[1] > grenze - 30, `Eingabe endet bei ${u[1]}, Tastatur ab ${grenze}`);
     await s.evaluate(() => { document.activeElement.blur(); tastatur(0); }); await w(s, 400);
-    await k(s, '[data-akt=sagsEinfach]'); await s.evaluate(h => tastatur(h), H); await w(s, 600, 700); const r = await s.evaluate(() => { const x = document.querySelector('.blatt').getBoundingClientRect(); return [x.top, x.bottom]; }); assert.ok(r[1] <= grenze + 1 && r[0] >= 0, `Fenster ${r}`); await zu(s);
+    await k(s, '[data-akt=sagsEinfach]'); await s.evaluate(h => tastatur(h), H); await w(s, 600, 100); const r = await s.evaluate(async () => { const e = document.querySelector('.blatt'); await Promise.all(e.getAnimations().map(a => a.finished.catch(() => {}))); const x = e.getBoundingClientRect(); return [x.top, x.bottom]; }); assert.ok(r[1] <= grenze + 1 && r[0] >= 0, `Fenster ${r}`); await zu(s);
   });
   t.test('3D: Figur bewegt sich, gebremst bleibt das Tippen flott', async () => {
     const a = { ...alles(), ...push(new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' })) }; a.daten.training.einheiten = []; const s = await seite(b, web.url, { ...IPHONE, blur: false, ...a, geraet: { ...a.geraet } }); await s.waitForTimeout(1200);

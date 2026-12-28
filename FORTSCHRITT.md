@@ -1,6 +1,28 @@
 # Fortschritt Gym-App
 
-Version 2. Bauauftrag (v1) und Feedback vom 27.12. (v2) sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 3. Bauauftrag (v1), Feedback vom 27.12. (v2) und die Politur aus der Nacht sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Politur (Version 3)
+Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von iPhone 15/16, iPhone SE und iPad Pro 11 als Home-Bildschirm-App.
+
+| | Vorher | Nachher |
+|---|---|---|
+| Fenster öffnen | Das 3D-Modell wurde mitten im Hochgleiten aufgebaut, das Fenster hakte bis zu 0,46 s | 3D wartet, bis das Fenster steht. Während der Bewegung kein Hänger |
+| Fenster schließen | Das 3D-Modell wurde beim Zugleiten abgeräumt | Passiert erst danach |
+| Tastatur | Das Fenster rückte erst nach, wenn iOS die Tastatur gemeldet hatte | Die App merkt sich die Höhe und gleitet gleich mit. Beim Schließen kein Sprung mehr |
+| Tastaturhülle am iPad | – | Kommt keine Tastatur, geht das Fenster von selbst zurück |
+| Eingabefelder | Feld rollte mit einer zweiten Bewegung nach | Steht sofort richtig, auch auf dem kleinen iPhone |
+| Pausen-Ring | Übergänge überlagerten sich viermal pro Sekunde | Ein ruhiger Schritt, spart Akku |
+| Ziehen (Fenster, Prioritäten, Übungen) | – | Kein einziges Bild über 25 ms |
+| Bearbeiten | „Minuten“ brach Buchstabe für Buchstabe um | Eigene Zeile |
+| Lange Namen | Ragten aus Kacheln, der Titel lief über acht Zeilen | Sauber getrennt, höchstens zwei bis drei Zeilen |
+| iPad hochkant | „Dauerlauf“ ragte aus der Kachel, Lücke unter den Übungen | Zwei Kacheln nebeneinander, keine Lücke |
+| Trainer-Chat | Nachrichten oben hart abgeschnitten | Laufen weich aus |
+| Übungsblatt | „Mit dem Finger drehen“ lag unlesbar auf dem Gerät | Eigener Untergrund |
+| Meldungen | Lagen hinter der Tastatur | Stehen darüber |
+| Zurück aus dem Hintergrund | Pausen-Zeit sprang nach bis zu einer Viertelsekunde um | Sofort richtig, nichts bewegt sich |
+
+Für alles gibt es Tests (`Politur` in `tests/browser.test.mjs`). Wie flüssig 3D läuft, lässt sich hier nicht messen, weil es keinen Grafikchip gibt.
 
 ## Neu in Version 2
 **Aussehen und Bedienung**
