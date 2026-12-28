@@ -275,3 +275,23 @@ gruppe('Politur', async t => {
     await sicht(true); const z = await text(s, '.pausenzahl'); await s.clock.fastForward(20e3); await sicht(false); assert.notEqual(await text(s, '.pausenzahl'), z, 'sofort die richtige Zeit'); assert.deepEqual(await bild(), vor); await w(s, 600); assert.deepEqual(await bild(), vor); await zu(s);
   });
 });
+
+gruppe('Hockey', async t => {
+  for (const [name, g] of Object.entries({ iPhone: IPHONE, 'iPhone SE': KLEIN, iPad: IPAD, 'iPad hoch': HOCH }))
+    t.test(`${name}: „Fürs Hockey“ mit Legende, Satz ganz lesbar, nichts seitlich verschoben`, async () => {
+      const s = await auf(g, push()), raus = () => s.evaluate(() => [...document.querySelectorAll('.hockeysatz,.legende,.feldsatz')].filter(e => e.getClientRects().length).filter(e => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), p = e.closest('.eh-inhalt,.blatt').getBoundingClientRect(); return a.left < p.left + 8 || a.right > p.right - 8; }).map(e => e.textContent));
+      await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); await k(s, '[data-akt=ehFeld]'); assert.match(await text(s, '.hockeysatz'), /Block mit beiden Händen/); assert.match(await text(s, '.legende'), /hier trainiert und im Hockey gebraucht/); assert.deepEqual(await raus(), []);
+      assert.equal(await s.evaluate(() => { const e = document.querySelector('.eh-inhalt'), d = document.createElement('div'); d.style.cssText = 'width:3000px;height:1px;flex:none'; e.append(d); e.scrollLeft = 200; return new Promise(f => setTimeout(() => { d.remove(); f(e.scrollLeft); }, 80)); }).catch(() => 0), 0, 'bleibt gerade');
+      await k(s, '[data-akt=ehSo]'); await k(s, '[data-feld="1"]'); assert.match(await text(s, '.feldsatz'), /Block/); assert.deepEqual(await raus(), []); await zu(s);
+    });
+  t.test('kein Reiter, wo nichts passt; jede Übung zeigt ihre eigene Bewegung', async () => {
+    const s = await auf(); const l = await s.evaluate(async () => { const m = await import('/js/uebungsblatt.js'), aus = {}; for (const id of ['kabelfliegende', 'bankdruecken', 'schulterdruecken', 'rudern', 'seitheben', 'ausfallschritte']) { const b = m.zeigeUebung(id); aus[id] = !!b.el.querySelector('[data-feld="1"]'); b.el.querySelector('[data-feld="1"]')?.click(); aus[id + '!'] = b.el.querySelector('.feldsatz b')?.textContent ?? ''; b.zu(); } return aus; });
+    assert.equal(l.kabelfliegende, false); assert.equal(new Set(['bankdruecken', 'schulterdruecken', 'rudern', 'seitheben', 'ausfallschritte'].map(x => l[x + '!'])).size, 5); await zu(s);
+  });
+  t.test('3D: Hockey-Bewegung lädt erst beim Umschalten und läuft', async () => {
+    const a = alles(), s = await seite(b, web.url, { ...IPHONE, blur: false, ...a }), da = () => s.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('daten/hockey.json')));
+    await s.waitForTimeout(800); await s.evaluate(async () => { (await import('/js/uebungsblatt.js')).zeigeUebung('bankdruecken'); }); await s.waitForSelector('.vorfuehrung.drei', { timeout: 20e3 }); assert.equal(await da(), false, 'erst bei Bedarf');
+    await s.evaluate(() => document.querySelector('[data-feld="1"]').click()); await s.waitForTimeout(1500); assert.ok(await da());
+    const c = await s.evaluate(() => { const r = document.querySelector('.vorfuehrung canvas').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }), bild = async () => (await s.screenshot({ clip: c })).toString('base64'), eins = await bild(); await s.waitForTimeout(700); assert.notEqual(await bild(), eins, 'bewegt sich'); assert.deepEqual(s.fehler, []); await s.context().close();
+  });
+});

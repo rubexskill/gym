@@ -143,3 +143,5 @@ export const ICON = {
   extern: svg('<path d="M14 5h5v5M19 5l-8 8M17 14v4.500H5.500V7H10"/>', 2),
 };
 export const PFEIL = roh('<span class="pfeil" aria-hidden="true">›</span>');
+// Senkrecht rollende Flächen bleiben waagerecht stehen: iOS schiebt sie sonst manchmal zur Seite und schneidet links Text ab
+globalThis.document?.addEventListener('scroll', e => { const z = e.target; if (z.scrollLeft && z.matches?.('.seite,.blattinhalt,.eh-inhalt,.chat')) z.scrollLeft = 0; }, true);

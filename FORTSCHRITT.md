@@ -1,6 +1,15 @@
 # Fortschritt Gym-App
 
-Version 3. Bauauftrag (v1), Feedback vom 27.12. (v2) und die Politur aus der Nacht sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 4. Bauauftrag (v1), Feedback v2 und v3 und die Politur aus der Nacht sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Fürs Hockey (Version 4)
+- **Elf echte Bewegungen eines Verteidigers** statt einer Pose: Block, hoher Ball, Pass abfangen, Schlenzer, Schlag, Stechen, Ball führen, Antritt, seitlich mitgehen, rückwärts stellen, zurücklaufen. Alle laufen als Schleife.
+- **Passend zur Übung:** Bankdrücken zeigt den Block, Schulterdrücken den hohen Ball, Rudern den Schlenzer, Kniebeugen den Antritt, Ausfallschritte das Rückwärtslaufen. Jede Übung hat ihren eigenen Satz.
+- **Kein Reiter, wo nichts passt:** Fliegende am Kabel, Hampelmann, Armkreisen, Katze-Kuh, Radfahren, Band auseinanderziehen, Beinpendel und eigene Übungen.
+- **Farben:** grün mit blauen Streifen = hier trainiert und im Hockey gebraucht, grün = nur hier trainiert, blau = arbeitet im Hockey mit.
+- **Bild für Bild geprüft** (`werkzeuge/figuren/pruefe_hockey.py`): Hände am Schläger, Handgelenke, kein Glied durch den Körper, Schläger und Ball nie unter dem Boden, Füße rutschen nicht. Beim Stechen ist eine Hand am Schläger richtig, sonst immer beide.
+- **Körper gegen Körper** zeigt die App bewusst nicht: Schieben mit Schulter oder Schläger ist im Hockey ein Foul. Deshalb zeigt Bankdrücken den Block mit beiden Händen.
+- Satz links abgeschnitten (iPad): In 9 Fenstergrößen ließ es sich nicht mehr nachstellen. Zur Sicherheit können sich die Flächen nicht mehr seitlich verschieben.
 
 ## Politur (Version 3)
 Gemessen im Browser mit 6-fach gebremstem Prozessor, geprüft mit den Maßen von iPhone 15/16, iPhone SE und iPad Pro 11 und 13 (hoch und quer) als Home-Bildschirm-App.
