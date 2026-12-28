@@ -97,7 +97,7 @@ async function holeDashboard(da) {
 async function holeUhr(sha) {
   if (!sha || !tresor() || sha === geraet.hole('uhrSha')) return;
   const h = await lies('uhr', sha); if (!istHuelle(h)) return;
-  geraet.setze('uhr', ((await entschluessle('uhr', h)).trainings ?? []).slice(-60)); geraet.setze('uhrSha', sha); hoerer.forEach(f => f(zustand, 'uhr'));
+  const d = await entschluessle('uhr', h); geraet.setze('uhr', (d.trainings ?? []).slice(-60)); geraet.setze('uhrPuls', d.bloecke ?? []); geraet.setze('uhrWerte', d.werte ?? []); geraet.setze('uhrSha', sha); hoerer.forEach(f => f(zustand, 'uhr'));
 }
 
 /** Kurze Zahlen ohne Gesundheitswerte für den Trainer im Claude-Projekt. app.js liefert sie. */

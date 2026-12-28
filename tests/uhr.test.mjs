@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { setzeUebungen } from '../js/uebungen.js';
 import { sammle, abgleich, hockeyZeit, artVon, uhrText } from '../js/uhr.js';
+import { zonen, zoneText, zielZone, laufAuswertung, mitPuls, zeitInZonen, letzterLauf } from '../js/puls.js';
 import * as K from '../js/krypto.js';
 import '../js/kurzbefehl.js';
 setzeUebungen(JSON.parse(fs.readFileSync(new URL('../daten/uebungen.json', import.meta.url))).uebungen);
-const { lies, fuege, verschluessle, entschluessle } = globalThis.GymKurzbefehl;
+const { messungen, bloecke, zusammen, lies, fuege, verschluessle, entschluessle } = globalThis.GymKurzbefehl;
 const H = '2027-03-09', hockey = [{ art: 'Hockey', zeit: '18:00', min: 90 }], lauf = { id: 'dl', name: 'Dauerlauf', uebungen: [{ uebung: 'laufen', saetze: 1, wdh: [1800, 1800] }] }, hart = { id: 'iv', name: '4×4', uebungen: [{ uebung: 'intervalle_4x4', saetze: 4, wdh: [240, 240] }] }, push = { id: 'push', name: 'Push', uebungen: [] };
 const los = (w, { training = { einheiten: [], sport: [] }, sport = [], plan = {}, weg } = {}) => abgleich({ heute: H, liste: { [H]: w }, training, sport: () => sport, geplant: (t, a) => plan[a] ?? null, weg });
 
@@ -51,4 +52,33 @@ test('Krafttraining: erst ohne Sätze erledigt, später gehören die Uhrdaten zu
   // Ein Gerät mit weniger Angaben nimmt nichts weg
   assert.equal(los([{ art: 'kraft', start: '16:04', min: 58 }], { training: { einheiten: [b.einheiten[0]], sport: [] } }).einheiten.length, 0);
   assert.equal(uhrText(b.einheiten[0].uhr), '16:00 Uhr · 58 Min · Puls 121');
+});
+const min = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, Z = zonen({ koerper: { profil: [{ id: 'geburtsjahr', wert: 1987 }], werte: [] }, tage: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`2027-03-0${Math.max(1, 9 - i)}`, { ruhepuls: 60 }])), heute: H });
+test('Kurzbefehl: Puls und Strecke je Minute, nur Trainingszeiten bleiben, Gewicht und VO2max je Tag', () => {
+  const l = Array.from({ length: 30 }, (_, i) => [`${H}T${min(16, 2 + i)}:00+01:00`.replace('+01:00', ''), 140 + (i % 5)]), ruhig = Array.from({ length: 20 }, (_, i) => [`${H}T${min(8, 0)}:00`.replace('08:00', min(8 + Math.floor(i / 4), i % 4 * 15)), 62]), alle = [...ruhig, ...l];
+  const t = ['Laufen | 9. März 2027 um 16:02 | 30 Min', 'Puls', ...alle.map(x => x[0]), ...alle.map(x => x[1] + ',4'), 'Strecke', ...l.map(x => x[0]), ...l.map(() => '0,17 km'), 'VO2max', `${H}T09:00:00`, '48,3 ml/kg/min', 'Gewicht', '9. März 2027 um 07:01', '9. März 2027 um 07:40', '70,4 kg', '70,1 kg'].join('\n');
+  const m = messungen(t), z = zusammen(null, { trainings: [], m }); assert.equal(z.bloecke.length, 1); assert.deepEqual([z.bloecke[0].start, z.bloecke[0].hf.length, z.bloecke[0].hf[1], z.bloecke[0].m[0]], ['16:02', 30, 141, 170]);
+  assert.deepEqual(z.werte, [{ art: 'gewicht', datum: H, wert: 70.1 }, { art: 'vo2max', datum: H, wert: 48.3 }]); assert.deepEqual(zusammen(z, { trainings: [], m }), z, 'zweimal ändert nichts');
+  // Später fehlende Minuten kommen dazu, Vorhandenes bleibt
+  const halb = messungen(['Puls', ...l.slice(0, 15).map(x => x.join(' | '))].join('\n')), h = zusammen(null, { trainings: [], m: halb }); assert.equal(h.bloecke[0].hf.length, 15); assert.equal(zusammen(h, { trainings: [], m }).bloecke[0].hf.length, 30); assert.deepEqual(zusammen(z, { trainings: [], m: halb }).bloecke, z.bloecke);
+  assert.deepEqual(messungen('Puls\n2027-03-09T16:00:00\n2027-03-09T16:01:00\n140'), {}, 'ungleich viele: lieber nichts');
+});
+test('Pulszonen: gerechnet, eigene Werte gehen vor', () => {
+  assert.deepEqual([Z.max, Z.ruhe, Z.grenzen], [180, 60, [132, 144, 156, 168]]); assert.equal(zoneText(Z, zielZone({ uebung: 'laufen' })), 'Zone 2: 132–143'); assert.equal(zoneText(Z, zielZone({ uebung: 'intervalle_4x4' })), 'Zone 4–5: ab 156'); assert.equal(zielZone({ uebung: 'sprints' }), null); assert.equal(zielZone({ uebung: 'bankdruecken' }), null);
+  const e = zonen({ koerper: { profil: [{ id: 'zonen', wert: [130, 150, 165, 180] }], werte: [] }, heute: H }); assert.equal(zoneText(e, { nr: 2, bis: 2 }), 'Zone 2: 130–149');
+  assert.equal(zonen({ koerper: { profil: [{ id: 'maxpuls', wert: 200 }] }, heute: H }).grenzen[0], 144); assert.equal(zonen({ heute: H, einheiten: [{ datum: H, uhr: [{ hoch: 204 }] }] }).max, 204);
+});
+test('Lauf auswerten: Soll und Ist mit Tipp', () => {
+  const lauf = (hf, mehr) => ({ datum: H, uebungen: [{ uebung: 'laufen', saetze: [{ wdh: hf.length * 60 }] }], uhr: [{ min: hf.length, art: 'lauf', km: 5, hf, puls: 140, hoch: Math.max(...hf) }], ...mehr });
+  const gut = laufAuswertung(lauf(Array(30).fill(138)), Z); assert.deepEqual([gut.stufe, gut.prozent, gut.kurz, gut.tempo], ['gut', 100, '100 % in Zone 2', 360]);
+  const frueh = laufAuswertung(lauf([...Array(12).fill(150), ...Array(21).fill(138)]), Z); assert.deepEqual([frueh.stufe, frueh.drueber], ['schnell', 9]); assert.match(frueh.kurz, /70 % in Zone 2, 9 Min zu schnell/); assert.match(frueh.tipp, /Fang langsamer an/);
+  assert.match(laufAuswertung(lauf([...Array(22).fill(138), ...Array(11).fill(150)]), Z).tipp, /Ab Minute 23.*eine Minute/); assert.match(laufAuswertung(lauf(Array(30).fill(160)), Z).tipp, /deutlich langsamer, etwa 6:45 pro km/); assert.equal(laufAuswertung(lauf(Array(30).fill(120)), Z).stufe, 'langsam');
+  assert.equal(laufAuswertung(lauf(Array(30).fill(150), { soll: { uebung: 'laufen', zone: 3 } }), Z).stufe, 'gut'); assert.equal(laufAuswertung({ datum: H, uebungen: [{ uebung: 'bankdruecken', saetze: [] }] }, Z), null);
+  const hart = laufAuswertung({ uebungen: [{ uebung: 'intervalle_4x4', saetze: Array(4).fill({ wdh: 240 }) }], uhr: [{ min: 30, hf: [...Array(20).fill(130), ...Array(10).fill(165)], puls: 142 }] }, Z); assert.deepEqual([hart.stufe, hart.kurz], ['gut', '10 Min in Zone 4–5, 16 Min waren schnell geplant']);
+  assert.match(laufAuswertung({ uebungen: [{ uebung: 'laufen', saetze: [{ wdh: 1800 }] }], uhr: [{ min: 30, puls: 155 }] }, Z).kurz, /Im Schnitt 155/); assert.deepEqual(zeitInZonen([100, 0, 135, 170], Z), [1, 1, 0, 0, 1]); assert.equal(letzterLauf([lauf(Array(30).fill(160))], Z, H).stufe, 'schnell');
+});
+test('Pulsblöcke gehören zum richtigen Training, auch ohne Uhrzeit', () => {
+  const b = [{ datum: H, start: '16:00', hf: Array(40).fill(150), m: Array(40).fill(160) }], a = mitPuls({ [H]: [{ start: '16:02', min: 35, art: 'lauf' }] }, b)[H][0]; assert.deepEqual([a.hf.length, a.puls, a.km], [35, 150, 5.6]);
+  assert.equal(mitPuls({ [H]: [{ min: 41, art: 'lauf' }] }, b)[H][0].start, '16:00'); assert.equal(mitPuls({ [H]: [{ min: 90, art: 'lauf' }] }, b)[H][0].hf, undefined); assert.equal(mitPuls({ [H]: [{ start: '09:00', min: 40, art: 'lauf' }] }, b)[H][0].hf, undefined);
+  const w = mitPuls({ [H]: [{ start: '16:02', min: 35, art: 'lauf' }] }, b)[H], e = los(w, { plan: { lauf: { ...lauf, uebungen: [{ ...lauf.uebungen[0], zone: 2, km: 5 }] } } }).einheiten[0]; assert.deepEqual(e.soll, { uebung: 'laufen', zone: 2, km: 5 }); assert.equal(los(w, { training: { einheiten: [e], sport: [] } }).einheiten.length, 0);
 });

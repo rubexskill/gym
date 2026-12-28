@@ -38,10 +38,12 @@ export function hockeyZeit(w, sport, laufGeplant = false) {
 }
 
 const summe = l => l.reduce((s, x) => s + x.min, 0);
-const FELDER = ['start', 'min', 'art', 'km', 'kcal', 'puls', 'last'], geordnet = x => Object.fromEntries(FELDER.filter(k => x[k] != null).map(k => [k, x[k]]));
+const FELDER = ['start', 'min', 'art', 'km', 'kcal', 'puls', 'last', 'hoch', 'hf'], geordnet = x => Object.fromEntries(FELDER.filter(k => x[k] != null).map(k => [k, x[k]]));
 const passt = (a, b) => (a.start && b.start ? Math.abs(inMinuten(a.start) - inMinuten(b.start)) <= NAH : Math.abs(a.min - b.min) <= 5);
-/** Neue Angaben dazu, Vorhandenes bleibt. So kommen zwei Geräte mit verschiedenem Stand auf dasselbe Ergebnis. */
-const fuege = (alt = [], neu) => { const l = alt.map(x => ({ ...x })); for (const w of neu) { const d = l.find(x => passt(x, w)); if (d) Object.assign(d, { ...w, ...d }); else l.push({ ...w }); } return l.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? '')).map(geordnet); };
+/** Neue Angaben dazu, Vorhandenes bleibt. Nur eine vollständigere Pulsreihe ersetzt eine kürzere. So kommen zwei Geräte mit verschiedenem Stand auf dasselbe Ergebnis. */
+const fuege = (alt = [], neu) => { const l = alt.map(x => ({ ...x })); for (const w of neu) { const d = l.find(x => passt(x, w)); if (d) { const mehr = (w.hf?.filter(Boolean).length ?? 0) > (d.hf?.filter(Boolean).length ?? 0); Object.assign(d, { ...w, ...d }, mehr && { hf: w.hf, hoch: w.hoch, puls: w.puls, km: Math.max(w.km ?? 0, d.km ?? 0) || null }); } else l.push({ ...w }); } return l.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? '')).map(geordnet); };
+/** Vorgabe aus dem Plan, die nach dem Lauf verglichen wird */
+export const sollVon = x => Object.fromEntries(['uebung', 'zone', 'km', 'tempo'].filter(k => x?.[k] != null).map(k => [k, x[k]]));
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /**
  * Was ist einzutragen? Liefert { sport:[…], einheiten:[…], weg:[id], neu:[Text] }. Bestehende Einträge werden ergänzt, nie ersetzt.
@@ -71,7 +73,7 @@ export function abgleich({ heute, liste, training, sport, geplant, weg = () => f
       // Geplante Intervalle zählen als gelaufen, wenn die Zeit dafür gereicht hat. Sonst zählt der Lauf, wie ihn die Uhr gemessen hat.
       const reicht = hart && w.min * 60 >= plan.reduce((s, x) => s + x.saetze * (x.wdh?.[0] ?? 0), 0);
       const uebungen = reicht ? plan.map(x => ({ uebung: x.uebung, saetze: Array.from({ length: x.saetze }, () => ({ wdh: x.wdh[0] })) })) : [{ uebung: rad ? 'rad' : 'laufen', saetze: [{ wdh: w.min * 60 }] }];
-      aus.einheiten.push({ id, datum: t, einheit: p?.id ?? '', name: p?.name ?? (rad ? 'Radfahren' : 'Lauf'), min: w.min, uebungen, uhr: fuege([], [w]) }); aus.neu.push(`${p?.name ?? (rad ? 'Radfahren' : 'Lauf')}, ${w.min} Min`);
+      aus.einheiten.push({ id, datum: t, einheit: p?.id ?? '', name: p?.name ?? (rad ? 'Radfahren' : 'Lauf'), min: w.min, uebungen, ...(p && { soll: sollVon(plan[0]) }), uhr: fuege([], [w]) }); aus.neu.push(`${p?.name ?? (rad ? 'Radfahren' : 'Lauf')}, ${w.min} Min`);
     }
   }
   return aus;

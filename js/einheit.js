@@ -6,7 +6,9 @@ import { blatt, menue, meldung, formular } from './blatt.js';
 import { stille } from './geste.js';
 import { geraet, speichere, hole } from './speicher.js';
 import { figur, ring } from './bausteine.js';
-import { uhrText as vonUhr } from './uhr.js';
+import { uhrText as vonUhr, sollVon } from './uhr.js';
+import { vorgabe } from './puls.js';
+import { laufKarte } from './zonen.js';
 import { uebung, hatBild, bewegungVon, istLauf, istAusdauer } from './uebungen.js';
 import { kg, satzText, zielText, aufwaermen, aufwaermSaetze, anpassen, scheiben, rekorde, volumen, kuerze, satzZahl, rundeGewicht, laufMinuten, dauerS } from './logik.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
@@ -29,7 +31,7 @@ const sage = () => hoerer.forEach(f => f());
 function baue(x, erste) {
   const u = uebung(x.uebung), wdh = x.wdh ?? u.wdh, rat = S.naechstesMal(x.uebung, wdh), v = S.verlaufVon(x.uebung).at(-1);
   const auf = u.gruppe === 'Aufwärmen' || erste == null ? [] : aufwaermSaetze(u, rat.kg, erste);
-  return { id: neueId(), uebung: x.uebung, wdh, pause: x.pause ?? u.pause, ...(x.super && { super: x.super }), rat, letzte: v?.saetze ?? [], notiz: x.notiz ?? '',
+  return { id: neueId(), uebung: x.uebung, wdh, pause: x.pause ?? u.pause, ...(x.super && { super: x.super }), rat, letzte: v?.saetze ?? [], notiz: x.notiz ?? '', ...(istLauf(u) && { soll: sollVon(x) }),
     saetze: [...auf, ...Array.from({ length: x.saetze ?? u.saetze }, () => ({ kg: rat.kg, wdh: rat.wdh }))] };
 }
 export function starte(e, { kurz = false } = {}) {
@@ -225,11 +227,12 @@ function zeichneUhr() {
   const st = uhrStand(); if (!st || st.vorbei) return;
   const a = st.l[st.i], n = st.l[st.i + 1], runden = st.x.saetze.length, um = 2 * Math.PI * 52, halt = t.uhr.halt != null, ganz = laenge(st.l) - st.sek;
   zeige($('.eh-fuss', el), html`<div class="laufuhr ${a.art} ${halt ? 'halt' : ''}"><span class="ring uhrring"><svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="52" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/><circle cx="58" cy="58" r="52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" transform="rotate(-90 58 58)" style="stroke-dasharray:${um * klemme(st.rest / a.s, 0, 1)} ${um}"/></svg><span class="ringtext"><b class="uhrzahl ziffern">${uhrText(Math.ceil(st.rest))}</b></span></span>
-      <span class="uhrtext" aria-live="polite"><b>${halt ? 'Angehalten' : ART[a.art]}</b><span>${a.art === 'bereit' ? 'Ein paar lockere Schritte' : runden > 1 ? `${st.u.takt ? 'Block' : 'Runde'} ${a.runde + 1} von ${runden}${a.nr ? ` · ${a.nr}/${a.von}` : ''}` : 'So, dass du noch reden kannst'}</span><small>${n ? `Danach ${{ schnell: 'schnell', locker: 'locker' }[n.art] ?? ART[n.art]}, ${dauerS(n.s)}` : 'Danach bist du fertig'}<br>Noch etwa ${Math.max(1, Math.round(ganz / 60))} Min</small></span></div>
+      <span class="uhrtext" aria-live="polite"><b>${halt ? 'Angehalten' : ART[a.art]}</b><span>${a.art === 'bereit' ? 'Ein paar lockere Schritte' : runden > 1 ? `${st.u.takt ? 'Block' : 'Runde'} ${a.runde + 1} von ${runden}${a.nr ? ` · ${a.nr}/${a.von}` : ''}` : vorgabe(S.zonen(), { uebung: st.x.uebung, ...st.x.soll }) || 'So, dass du noch reden kannst'}</span><small>${n ? `Danach ${{ schnell: 'schnell', locker: 'locker' }[n.art] ?? ART[n.art]}, ${dauerS(n.s)}` : 'Danach bist du fertig'}<br>Noch etwa ${Math.max(1, Math.round(ganz / 60))} Min</small></span></div>
     <div class="uhrknoepfe ${['pause', 'bereit'].includes(a.art) ? 'drei' : ''}"><button class="knopf zweit" data-akt="ehUhrEnde">Beenden</button><button class="knopf ${halt ? 'gruen' : 'zweit'}" data-akt="ehUhrHalt">${halt ? ICON.spielen : ICON.halt}${halt ? 'Weiter' : 'Anhalten'}</button>${['pause', 'bereit'].includes(a.art) ? html`<button class="knopf zweit" data-akt="ehUhrVor">Direkt los</button>` : ''}</div>`);
 }
 function zeichneLauf(x, u, s) {
-  zeige($('.eh-fuss', el), html`${u.hart ? '' : html`<div class="regler2 eins">${regler('wdh', 'Zeit', uhrText(s.wdh), 'Minuten')}</div>`}
+  const v = vorgabe(S.zonen(), { uebung: x.uebung, ...x.soll });
+  zeige($('.eh-fuss', el), html`${v ? html`<p class="laufziel ziffern">${v}</p>` : ''}${u.hart ? '' : html`<div class="regler2 eins">${regler('wdh', 'Zeit', uhrText(s.wdh), 'Minuten')}</div>`}
     <button class="knopf gruen riesig" data-akt="ehUhr">${ICON.uhr}${u.hart ? 'Intervall-Uhr starten' : 'Uhr starten'}</button><button class="textknopf mitte" data-akt="ehGelaufen">Schon gelaufen, nur eintragen</button>
     <p class="hinweis mitte">${u.hart ? 'Piept bei jedem Wechsel. ' : ''}Lass den Bildschirm dabei an, sonst bleibt der Ton stumm.</p>`);
 }
@@ -394,7 +397,7 @@ function uebersicht() {
 
 // ── Ende ──────────────────────────────────────────────────
 function ergebnis() {
-  return { id: t.id, datum: t.datum, beginn: t.beginn, einheit: t.einheit, name: t.name, ...(t.entlastung && { entlastung: true }), ...(t.kurz && { kurz: true }),
+  return { id: t.id, datum: t.datum, beginn: t.beginn, einheit: t.einheit, name: t.name, ...(t.entlastung && { entlastung: true }), ...(t.kurz && { kurz: true }), ...(l => l?.soll && { soll: l.soll })(t.uebungen.find(x => istLauf(uebung(x.uebung)))),
     uebungen: t.uebungen.map(x => ({ uebung: x.uebung, ...(x.notiz && { notiz: x.notiz }), saetze: x.saetze.filter(s => s.fertig).map(({ kg: k, wdh, g, art }) => ({ ...(k != null && { kg: k }), wdh, ...(g && { g }), ...(art && { art }) })) })).filter(x => x.saetze.length) };
 }
 function fertig() {
@@ -418,7 +421,7 @@ export function zeigeEinheit(e, rek = null) {
   let a3 = null;
   const b = blatt({ titel: frisch ? 'Stark!' : e.name, art: 'ergebnis', beimZu: () => a3?.weg(), inhalt: () => html`<div class="endbuehne"><canvas></canvas><div class="endzahlen"><span><b class="ziffern">${e.min ?? '–'}</b><small>${e.min === 1 ? 'Minute' : 'Minuten'}</small></span><span><b class="ziffern">${satzZahl(e)}</b><small>${nurLauf ? (satzZahl(e) === 1 ? 'Runde' : 'Runden') : satzZahl(e) === 1 ? 'Satz' : 'Sätze'}</small></span><span><b class="ziffern">${!vol && lauf ? lauf : vol >= 1000 ? kg(Math.round(vol / 100) / 10) : Math.round(vol)}</b><small>${!vol && lauf ? 'Min gelaufen' : `${vol >= 1000 ? 'Tonnen' : 'kg'} bewegt`}</small></span></div></div>
     ${e.uhr ? html`<p class="hinweis mitte">Von der Uhr: ${vonUhr(e.uhr)}</p>` : ''}
-    ${e.von === 'trainer' ? html`<p class="hinweis mitte">Vom Trainer eingetragen</p>` : ''}
+    ${laufKarte(e)}${e.von === 'trainer' ? html`<p class="hinweis mitte">Vom Trainer eingetragen</p>` : ''}
     ${rek.length ? html`<div class="rekorde">${rek.map(r => { const u = uebung(r.uebung); return html`<div>${ICON.pokal}<span><b>${u.name}</b><small>Neuer Bestwert: ${satzText(u, r.satz)}, vorher ${satzText(u, r.vorher)}</small></span></div>`; })}</div>` : ''}
     ${e.uebungen.length ? '' : html`<p class="hinweis">Noch keine Sätze eingetragen.</p>`}<h3 ${e.uebungen.length ? '' : 'hidden'}>${frisch ? 'Nächstes Mal' : 'Übungen'}</h3><div class="gruppe">${e.uebungen.map(x => { const u = uebung(x.uebung), a = x.saetze.filter(s => s.art !== 'w'); if (u.gruppe === 'Aufwärmen') return ''; const p = S.einheit(e.einheit)?.uebungen.find(y => y.uebung === x.uebung), r = S.naechstesMal(x.uebung, p?.wdh ?? u.wdh); return html`<button class="gzl bildzl" data-akt="${frisch ? 'uebungZeigen' : 'saetzeAendern'}" data-id="${x.uebung}" data-einheit="${e.id}"><span class="uebild">${figur(x.uebung)}</span><span class="links">${u.name}<small class="ziffern">${a.map(s => satzText(u, s)).join(' · ')}</small>${frisch ? html`<small class="next ${r.art}">${r.text}: ${satzText(u, r)}</small>` : ''}</span></button>`; })}</div>
     ${frisch || !neu ? '' : html`<div class="gruppe"><button class="gzl tat rot" data-weg>Training löschen</button></div>`}` });

@@ -32,7 +32,10 @@ Zeigt neue Nachrichten, Inbox, Ziele, Plan, die nächsten 10 Tage, Training, Tre
 - Höchstens 2 neue `vorschlaege`, nur wenn sie wirklich etwas bringen. Prioritäten und Ziele beachten, Abgelehntes nicht wiederholen, nichts vorschlagen, was die App schon selbst vorschlägt.
 - Den Tipp immer schreiben. Er ist das Zeichen, dass die Auswertung für heute fertig ist.
 
+- Steht unter „Läufe mit Uhrdaten“ ein neuer Lauf, der nicht zum Soll passt, die nächste Vorgabe anpassen: zu schnell → kürzer, langsameres `tempo` oder Gehpausen; mehrmals gut getroffen → fünf Minuten länger. Die App zeigt Soll und Ist schon selbst, also im Chat nur antworten, wenn Ruben fragt.
+
 **Regeln für den Plan**
+- Lockere Läufe bekommen `zone: 2`, harte Intervalle `zone: 4`. Pulsbereiche nie als Zahl in `plan` oder `tipp` schreiben, die App rechnet sie aus der Zone.
 - Prioritäten in der Reihenfolge, die Ruben gesetzt hat. Hockey geht vor: am Tag vor Hockey oder einem Spiel keine schweren Beine. Die Tage verteilt die App selbst.
 - Pro Mal nur wenig ändern. Neue Übungen nur aus der Liste, die `lies` ausgibt.
 - Sprünge zuerst in der Einheit, ausgeruht, wenige saubere Wiederholungen.
@@ -74,10 +77,10 @@ Alle Felder sind freiwillig, nur nehmen, was gebraucht wird. Das Beispiel zeigt 
 
 | op | Felder | macht |
 |---|---|---|
-| `dazu` | einheit, uebung, saetze?, wdh?, pause?, stelle? | Übung hinzufügen |
+| `dazu` | einheit, uebung, saetze?, wdh?, pause?, stelle?, zone?, km?, tempo? | Übung hinzufügen |
 | `weg` | einheit, uebung | Übung entfernen |
 | `tausch` | einheit?, von, zu | Übung ersetzen |
-| `saetze` | einheit, uebung, saetze?, wdh?, pause? | Umfang ändern |
+| `saetze` | einheit, uebung, saetze?, wdh?, pause?, zone?, km?, tempo? | Umfang oder Vorgabe ändern (`zone` 1 bis 5, `tempo` „6:30“ pro km) |
 | `entlastung` | woche (Datum) | leichte Woche |
 | `proWoche` | wert | Krafttage pro Woche |
 | `ausdauer` | wert 0 bis 3 | Läufe pro Woche fest einstellen |

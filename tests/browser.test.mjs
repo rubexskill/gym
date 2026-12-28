@@ -308,7 +308,7 @@ gruppe('Uhr', async t => {
     const adresse = await s.evaluate(async () => (await import('/js/einstellungen.js')).kurzbefehlAdresse()); assert.match(adresse, /kurzbefehl\.html#[\w-]+~$/);
     const text1 = [`Laufen Indoor | ${fr}T17:32:00 | 1:24:00 | 5,1 km | 640 kcal | 151 Schläge/min`, `Laufen Outdoor | ${so}T11:02:00 | 0:42:10 | 6,21 km | 410 kcal | 148 Schläge/min`, `Traditionelles Krafttraining | ${TAG}T14:00:00 | 0:51:00`].join('\n');
     const p = await s.context().newPage(); await p.goto(adresse + encodeURIComponent(text1)); assert.match(await p.textContent('#aus'), /✓ Verschlüsselt angekommen: 3 Trainings/); assert.ok(!p.url().includes('#'), 'Schlüssel nicht im Verlauf');
-    await p.goto('about:blank'); await p.goto(adresse + encodeURIComponent(text1)); assert.match(await p.textContent('#aus'), /Schon da/); await p.goto('about:blank'); await p.goto(adresse); assert.match(await p.textContent('#aus'), /^✗ Kein Training erkannt/); await p.close();
+    await p.goto('about:blank'); await p.goto(adresse + encodeURIComponent(text1)); assert.match(await p.textContent('#aus'), /Schon da/); await p.goto('about:blank'); await p.goto(adresse); assert.match(await p.textContent('#aus'), /^✗ Nichts erkannt/); await p.close();
     assert.equal(g.schreiben.filter(([n]) => n.endsWith('uhr.json')).length, 1); assert.ok(!/Lauf|6.21|148/.test(g.dateien['gym-daten/uhr.json']));
     await s.evaluate(() => dispatchEvent(new Event('online'))); await bis(s, async () => (await daten(s, 'training')).sport.some(x => x.uhr), 'eingetragen');
     const d = await daten(s, 'training'); assert.deepEqual(d.sport.map(x => [x.datum, x.art, x.min]), [[fr, 'Hockey', 84]]); assert.equal(d.einheiten.find(e => e.id === `uhr-${so}-1102`).min, 42); assert.ok(d.einheiten.find(e => e.nurUhr && e.datum === TAG));
@@ -348,5 +348,24 @@ gruppe('Trainer trägt ein', async t => {
     for (const e of ['e1', 'e2', 'e3', 'e4']) await k(s, `[data-akt=eintragWeg][data-id=${e}]`);
     d = await daten(s, 'training'); assert.deepEqual([d.einheiten.length, d.tests.some(x => x.wert === 52), (await daten(s, 'koerper')).profil[0].wert, (await daten(s, 'plan')).regeln.position], [n0, false, null, null]);
     await k(s, '[data-akt=eintragJa][data-id=e1]'); assert.equal((await daten(s, 'training')).tests.filter(x => x.wert === 52).length, 1); await zu(s);
+  });
+});
+
+gruppe('Pulszonen', async t => {
+  const tresor = await leiteGym(PW, REPO), zz = n => String(n).padStart(2, '0');
+  t.test('Kurzbefehl bringt Puls, Strecke, Gewicht: Lauf wird gegen die Zielzone ausgewertet', async () => {
+    const a = alles(), d = plus(TAG, -1); a.daten.athlytic.tage[d].trainings = [{ art: 'Running', min: 40, start: '10:00' }]; a.daten.koerper = { werte: [], profil: [{ id: 'zonen', wert: [135, 151, 166, 181] }] };
+    const s = await auf(IPHONE, { daten: a.daten, github: new FalschesGitHub({ 'dashboard-daten/plan.json': '{}' }), token: 'github_pat_test', geraet: { dash, tresor } }), adresse = await s.evaluate(async () => (await import('/js/einstellungen.js')).kurzbefehlAdresse());
+    const z = Array.from({ length: 40 }, (_, i) => `${d}T10:${zz(i)}:00`), t1 = ['Puls', ...z, ...z.map((_, i) => (i < 12 ? 158 : 142)), 'Strecke', ...z, ...z.map(() => '0,15'), 'VO2max', `${d}T10:41:00`, '49,2', 'Gewicht', `${d}T08:00:00`, '70,4'].join('\n');
+    const p = await s.context().newPage(); await p.goto(adresse + encodeURIComponent(t1)); assert.match(await p.textContent('#aus'), /✓ Verschlüsselt angekommen: Puls \(1 Training erkannt\), Strecke, VO₂max, Gewicht/); await p.goto('about:blank'); await p.goto(adresse + encodeURIComponent(t1)); assert.match(await p.textContent('#aus'), /Schon da/); await p.close();
+    await s.evaluate(() => dispatchEvent(new Event('online'))); await bis(s, async () => (await daten(s, 'training')).einheiten.some(e => e.uhr?.[0].hf), 'Puls da'); const e = (await daten(s, 'training')).einheiten.find(x => x.datum === d && x.uhr); assert.deepEqual([e.uhr[0].km, e.uhr[0].hoch, e.uhr[0].hf.length], [6, 158, 40]);
+    assert.deepEqual((await daten(s, 'koerper')).werte.map(x => [x.art, x.wert, x.von]), [['gewicht', 70.4, 'uhr'], ['vo2max', 49.2, 'uhr']]);
+    await s.evaluate(async id => { (await import('/js/akt.js')).aktionen.einheitZeigen({ dataset: { id } }); }, e.id); await w(s, 600); assert.match(await text(s, '.laufaus'), /76 % in Zone 2, 9 Min zu schnell[^]*Fang langsamer an[^]*6:40[^]*Zone 2: 135–150/); await k(s, '.laufaus [data-akt=zonen]'); assert.match(await text(s, '.blatt'), /135–150/); await zu(s);
+  });
+  t.test('Vor dem Lauf steht die Zielzone, Angaben und Grenzen lassen sich ändern', async () => {
+    const a = alles(); a.daten.plan.tage = [{ id: TAG, einheit: 'dauerlauf' }]; const s = await auf(IPHONE, { daten: a.daten }); assert.match(await text(s, '#h-held .laufziel'), /^Zone 2: \d+–\d+$/);
+    await k(s, '#h-held .laufziel'); await k(s, '.blatt [data-akt=angaben]'); await setze(s, '[name=geburtsjahr]', '1987'); await setze(s, '[name=groesse]', '1,8'); await k(s, '[data-fertig]'); assert.match(await text(s, '.blatt'), /120 bis 230 cm/); await setze(s, '[name=groesse]', '180'); await k(s, '[data-fertig]', 900); assert.match(await text(s, '.blatt'), /geschätzt aus dem Alter/);
+    await k(s, '[data-grenzen]'); for (const [i, v] of [140, 155, 170, 185].entries()) await setze(s, `[name=g${i}]`, String(v)); await k(s, '[data-fertig]', 900); await k(s, '.blatt [data-zu]', 900); assert.equal(await text(s, '#h-held .laufziel'), 'Zone 2: 140–154');
+    await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); assert.match(await text(s, '.eh-fuss'), /Zone 2: 140–154/); await zu(s);
   });
 });

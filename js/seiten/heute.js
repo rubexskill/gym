@@ -13,6 +13,7 @@ import { zeichneKoerper } from '../koerperkarte.js';
 import { laeuft, starte, setzeFort } from '../einheit.js';
 import { zeigeUebung } from '../uebungsblatt.js';
 import { uhrText } from '../uhr.js';
+import { vorgabe } from '../puls.js';
 import { schluessel } from '../github.js';
 import { zeichneFuss } from '../einstellungen.js';
 import { ratListe } from './rat.js';
@@ -38,6 +39,11 @@ function wochenleiste() {
   zeige($('#h-woche'), html`<div class="woche">${S.woche(h).map(x => { const a = tagArt(x, S.getanAm(x.datum)); return html`<button class="wtag ${a.k} ${x.datum === h ? 'heute' : ''}" data-akt="tagWahl" data-tag="${x.datum}" aria-pressed="${x.datum === an ? 'true' : 'false'}" aria-label="${tagName(x.datum, h)}: ${a.t || 'frei'}"><small>${TAGE[datumVon(x.datum).getDay()]}</small><span class="wkreis">${a.i || html`<i></i>`}</span><em class="eine">${a.t}</em></button>`; })}</div>`);
 }
 
+/** Zielzone vor dem Lauf, dazu was beim letzten Mal auffiel. */
+function laufHinweis(e) {
+  const y = e.uebungen.find(z => uebung(z.uebung).gruppe === 'Ausdauer'), v = y && vorgabe(S.zonen(), y), a = y && !uebung(y.uebung).hart ? S.letzterLauf() : null;
+  return html`${v ? html`<button class="laufziel ziffern" data-akt="zonen">${v}</button>` : ''}${a && a.stufe !== 'gut' ? html`<p class="warum">${a.stufe === 'schnell' ? `Letztes Mal ${a.drueber ? `${a.drueber} Min ` : ''}zu schnell. Fang ruhiger an.` : 'Letztes Mal war noch Luft. Etwas schneller ist gut.'}</p>` : ''}`;
+}
 function held(x) {
   const el = $('#h-held'), h = S.heute(), heute = x.datum === h, wann = heute ? 'Heute' : tagName(x.datum, h), l = laeuft();
   const getan = S.getanAm(x.datum), e = x.einheit, sp = x.sport[0];
@@ -46,14 +52,14 @@ function held(x) {
     const g = getan.kraft.at(-1), p = g.nurUhr && S.einheit(g.einheit);
     if (g.nurUhr) return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2 class="${g.name.length > 13 ? 'lang' : ''}">${g.name}</h2><p class="unter">${uhrText(g.uhr)}</p><p class="warum">Von deiner Uhr erkannt. Trag die Sätze ein, dann stimmen auch die Steigerungen.</p>
       <div class="knoepfe">${p && heute ? html`<button class="knopf gruen" data-akt="uhrSaetze" data-id="${p.id}">Sätze eintragen</button>` : html`<button class="knopf zweit" data-akt="einheitZeigen" data-id="${g.id}">Ansehen</button>`}</div></div>${figur(p ? p.bild ?? p.uebungen[0]?.uebung : 'bankdruecken', 'heldbild')}`);
-    return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2 class="${(g.name).length > 13 ? "lang" : ""}">${g.name}</h2><p class="unter">${g.uhr ? uhrText(g.uhr) : `${g.min ? `${g.min} Min · ` : ''}${g.uebungen.length} ${g.uebungen.length === 1 ? 'Übung' : 'Übungen'}`}</p>
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2 class="${(g.name).length > 13 ? "lang" : ""}">${g.name}</h2><p class="unter">${g.uhr ? uhrText(g.uhr) : `${g.min ? `${g.min} Min · ` : ''}${g.uebungen.length} ${g.uebungen.length === 1 ? 'Übung' : 'Übungen'}`}</p>${(a => (a?.kurz ? html`<p class="warum"><b>${a.kurz}.</b> ${a.tipp}</p>` : ''))(S.auswertung(g))}
       <div class="knoepfe"><button class="knopf zweit" data-akt="einheitZeigen" data-id="${g.id}">Ansehen</button></div></div>${figur(g.uebungen[0]?.uebung, 'heldbild')}`);
   }
   if (e) {
     const u = S.uebungenVon(e, x.datum), warum = grund(x, S.sport), lauf = istAusdauer(e), form = heute && !l ? tagesTipp(x) : {}, runden = u.reduce((s, y) => s + y.saetze, 0);
     return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2 class="${(e.name).length > 13 ? "lang" : ""}">${e.name}</h2><p class="unter">${lauf ? (runden > 1 ? `${runden} Runden` : 'Am Stück') : `${u.length} Übungen`} · ca. ${dauer(u, { auf: lauf ? 8 : 6 })} Min</p>
       <p class="chips">${[...(lauf ? ['Ausdauer', istHart(e) ? 'Schnell' : 'Locker'] : bereiche(e.uebungen.map(y => y.uebung), e.dazu ? 2 : 3)), ...(e.dazu ? ['Ausdauer'] : [])].map(b => html`<span>${b}</span>`)}</p>
-      ${warum ? html`<p class="warum">${warum}</p>` : ''}
+      ${lauf || e.dazu ? laufHinweis(e) : ''}${warum && !(lauf && S.letzterLauf()?.stufe && S.letzterLauf().stufe !== 'gut') ? html`<p class="warum">${warum}</p>` : ''}
       <div class="knoepfe">${l ? html`<button class="knopf gruen" data-akt="weiter">Weiter</button>` : html`<button class="knopf gruen" data-akt="los" data-tag="${x.datum}">${ICON.spielen}Los geht's</button>`}<button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div>
       ${form.locker || form.kuerzer ? html`<button class="textknopf sanfter" data-akt="losSanft" data-tag="${x.datum}">${form.locker ? 'Heute besser: 25 Min locker' : 'Heute besser: kürzer (30 Min)'} ${PFEIL}</button>` : ''}</div>${figur(e.bild ?? u.find(y => uebung(y.uebung).muster)?.uebung ?? u[0]?.uebung, 'heldbild')}`);
   }

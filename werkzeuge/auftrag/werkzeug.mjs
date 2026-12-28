@@ -19,6 +19,7 @@ import { balance, verlauf, trend, stillstand, satzText, zielText } from '../../j
 import { lage } from '../../js/athlytic.js';
 import { messungen, prognose } from '../../js/zielrechnung.js';
 import { plusTage, istTag } from '../../js/zeit.js';
+import { zonen, zoneText, laufAuswertung, tempoText } from '../../js/puls.js';
 import { pruefeAngabe, ANGABEN, WAHL } from '../../js/werte.js';
 
 const HIER = path.resolve(import.meta.dirname, '../..');
@@ -58,7 +59,7 @@ function pruefe() {
 
 const wort = (x, g, m) => (x == null ? 'unbekannt' : x >= g ? 'gut' : x >= m ? 'mittel' : 'niedrig');
 async function lies() {
-  const [plan0, training, ziele, inbox, trainer, vor, ath] = await Promise.all(['plan', 'training', 'ziele', 'inbox', 'trainer', 'vorschlaege', 'athlytic'].map(hole));
+  const [plan0, training, ziele, inbox, trainer, vor, ath, koerper] = await Promise.all(['plan', 'training', 'ziele', 'inbox', 'trainer', 'vorschlaege', 'athlytic', 'koerper'].map(hole));
   const plan = plan0.einheiten.length ? plan0 : { ...BEISPIELPLAN, ...plan0, einheiten: BEISPIELPLAN.einheiten, beispiel: true }, l = [], z = (...x) => l.push(x.join(''));
   setzeEigene(plan.eigene);
   const dash = { plan: roh('plan', 'dashboard-daten'), termine: roh('termine', 'dashboard-daten'), einstellungen: roh('einstellungen', 'dashboard-daten') };
@@ -77,7 +78,7 @@ async function lies() {
   if (!ziele.ziele.length) z('keine');
   if (training?.tests.length) z('\n## Tests, zuletzt: ', [...training.tests].sort((a, b) => a.datum.localeCompare(b.datum)).slice(-8).map(x => `${x.name} ${x.wert} ${x.einheit ?? ''} (${x.datum})`).join(', '));
   z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.filter(x => !istAusdauer(x)).length, '× Kraft pro Woche, Läufe: ', plan.regeln?.ausdauer ?? 'automatisch', ', Position im Hockey: ', [plan.regeln?.position ?? 'nicht gesetzt', plan.regeln?.halleRolle && 'Halle ' + plan.regeln.halleRolle, plan.regeln?.feldRolle && 'Feld ' + plan.regeln.feldRolle].filter(Boolean).join(', '));
-  for (const x of plan.einheiten) z('- ', x.id, ' „', x.name, '“: ', x.uebungen.map(y => `${y.uebung} ${y.saetze}×${zielText(uebung(y.uebung), y.wdh)}${y.super ? ' (Supersatz)' : ''}`).join(', '));
+  for (const x of plan.einheiten) z('- ', x.id, ' „', x.name, '“: ', x.uebungen.map(y => `${y.uebung} ${y.saetze}×${zielText(uebung(y.uebung), y.wdh)}${[y.zone && ` Zone ${y.zone}`, y.km && ` ${y.km} km`, y.tempo && ` ${y.tempo}/km`].filter(Boolean).join('')}${y.super ? ' (Supersatz)' : ''}`).join(', '));
   if (plan.entlastungen?.length) z('Leichte Wochen ab: ', plan.entlastungen.map(x => x.id).slice(-4).join(', '));
   z('\n## Nächste 10 Tage');
   const w = Object.fromEntries([0, 7].flatMap(i => wochenplan({ tag: plusTage(HEUTE, i), heute: HEUTE, einheiten: plan.einheiten, tage: plan.tage, getan: e, sport, proWoche: plan.regeln?.proWoche, ausdauer: { fest: plan.regeln?.ausdauer ?? null, wichtig: rang(prio, 'ausdauer') < 9 } })).map(x => [x.datum, x]));
@@ -86,6 +87,9 @@ async function lies() {
     z('\n## Training, letzte 4 Wochen');
     for (const x of [...e].filter(y => y.datum > plusTage(HEUTE, -28)).sort((a, b) => a.datum.localeCompare(b.datum))) z(x.datum, ' ', x.name, x.min ? ` (${x.min} Min)` : '', ': ', x.uebungen.map(y => `${uebung(y.uebung).name} ${y.saetze.filter(s => s.art !== 'w').map(s => satzText(uebung(y.uebung), s) + (s.g === 'h' ? '!' : s.g === 'l' ? '~' : '')).join(', ')}${y.notiz ? ` [${y.notiz}]` : ''}`).join(' | '));
     z('(! = hart, ~ = leicht)');
+    const Z = zonen({ koerper, tage: ath?.tage, einheiten: e, sport: training.sport, heute: HEUTE }), la = e.filter(x => x.datum > plusTage(HEUTE, -28)).sort((a, b) => a.datum.localeCompare(b.datum)).map(x => [x, laufAuswertung(x, Z)]).filter(([, a]) => a && (a.puls || a.km));
+    z('\n## Läufe mit Uhrdaten, 4 Wochen (Pulszonen ', Z.eigen ? 'selbst eingestellt' : Z.quelle, ': ', [1, 2, 3, 4, 5].map(n => zoneText(Z, { nr: n, bis: n })).join(', '), ')');
+    for (const [x, a] of la) z(x.datum, ' ', x.name, ': ', [`${a.min} Min`, a.km && `${a.km} km`, a.tempo && `${tempoText(a.tempo)} /km`, a.puls && `Puls ${a.puls}, höchster ${a.hoch ?? '?'}`, a.ziel && `Soll ${zoneText(Z, a.ziel)}`, a.zeit && `Minuten in Zone 1–5: ${a.zeit.join('/')}`, a.kurz && `Ergebnis: ${a.kurz}`].filter(Boolean).join(', ')); if (!la.length) z('noch keine');
     z('\n## Trends über 8 Wochen'); for (const id of new Set(e.filter(x => x.datum > plusTage(HEUTE, -56)).flatMap(x => x.uebungen.map(y => y.uebung)))) { const v = verlauf(e, id), t = trend(v, HEUTE); if (t != null) z(uebung(id).name, ': ', t > 0 ? '+' : '', Math.round(t), ' %', stillstand(v) >= 4 ? `, steht seit ${stillstand(v)} Malen` : ''); }
     z('\n## Balance (Sätze in 4 Wochen): ', Object.entries(balance(e, plusTage(HEUTE, -28))).map(([k, n]) => `${k} ${n}`).join(', '));
     const g = lage(ath?.tage, HEUTE), en = entlastungFaellig({ einheiten: e, entlastungen: plan.entlastungen, lage: g, heute: HEUTE });
@@ -124,15 +128,17 @@ export function pruefeAntwort(a, { plan, ziele, trainer, inbox }) {
     if (k === 'trainings') { if (x.min != null && !(x.min >= 1 && x.min <= 600)) f.push('trainings.min: 1 bis 600'); if (!x.uebungen?.length) f.push('trainings: uebungen fehlt'); for (const u of x.uebungen ?? []) { if (!gibtEs(u.uebung)) f.push(`trainings: Übung „${u.uebung}“ gibt es nicht`); if (!u.saetze?.length || u.saetze.length > 12 || !u.saetze.every(s => Number.isInteger(s.wdh) && s.wdh >= 1 && s.wdh <= (gibtEs(u.uebung) && uebung(u.uebung).art === 'zeit' ? 10800 : 200) && (s.kg == null || (s.kg >= 0 && s.kg <= 500)))) f.push(`trainings: ${u.uebung} braucht saetze [{ kg?, wdh }]`); else if (gibtEs(u.uebung) && uebung(u.uebung).art === 'gewicht' && u.saetze.some(s => s.kg == null)) f.push(`trainings: ${u.uebung} braucht kg. Unklar? Dann nachfragen statt raten.`); } }
   }
   const einheiten = new Set((a.einheiten ?? plan.einheiten).map(e => e.id)), ue = (id, wo) => { if (!gibtEs(id)) f.push(`${wo}: Übung „${id}“ gibt es nicht`); };
+  const vorgabe = (o, wo) => { if (o.zone != null && ![1, 2, 3, 4, 5].includes(o.zone)) f.push(`${wo}: zone ist 1 bis 5`); if (o.km != null && !(o.km > 0 && o.km <= 30)) f.push(`${wo}: km zwischen 0 und 30`); if (o.tempo != null && !/^\d{1,2}:[0-5]\d$/.test(o.tempo)) f.push(`${wo}: tempo als „6:30“ (Minuten pro km)`); };
   const ops = (l, wo) => { for (const o of [l].flat().filter(Boolean)) {
     if (!['dazu', 'weg', 'tausch', 'saetze', 'entlastung', 'proWoche', 'ausdauer', 'einheit', 'tag'].includes(o.op)) f.push(`${wo}: op „${o.op}“ gibt es nicht`);
     if (['dazu', 'weg', 'saetze'].includes(o.op)) { ue(o.uebung, wo); if (!einheiten.has(o.einheit)) f.push(`${wo}: Einheit „${o.einheit}“ gibt es nicht`); }
     if (o.op === 'tausch') { ue(o.von, wo); ue(o.zu, wo); }
     if (o.op === 'tag' && (!istTag(o.datum) || (o.einheit !== 'frei' && !einheiten.has(o.einheit)))) f.push(`${wo}: tag braucht datum und einheit`);
     if (o.op === 'ausdauer' && !(Number.isInteger(o.wert) && o.wert >= 0 && o.wert <= 3)) f.push(`${wo}: ausdauer braucht wert 0 bis 3`);
-    if (o.op === 'einheit') { const n = o.neu; if (!n?.id || !n.name || !n.uebungen?.length) f.push(`${wo}: einheit braucht neu mit id, name und uebungen`); else { if (einheiten.has(n.id)) f.push(`${wo}: Einheit „${n.id}“ gibt es schon`); for (const u of n.uebungen) { ue(u.uebung, wo); if (!(u.saetze >= 1 && u.saetze <= 8) || !(Array.isArray(u.wdh) && u.wdh.length === 2)) f.push(`${wo}: ${u.uebung} braucht saetze und wdh [min, max]`); } einheiten.add(n.id); } }
+    if (o.op === 'einheit') { const n = o.neu; if (!n?.id || !n.name || !n.uebungen?.length) f.push(`${wo}: einheit braucht neu mit id, name und uebungen`); else { if (einheiten.has(n.id)) f.push(`${wo}: Einheit „${n.id}“ gibt es schon`); for (const u of n.uebungen) { ue(u.uebung, wo); vorgabe(u, wo); if (!(u.saetze >= 1 && u.saetze <= 8) || !(Array.isArray(u.wdh) && u.wdh.length === 2)) f.push(`${wo}: ${u.uebung} braucht saetze und wdh [min, max]`); } einheiten.add(n.id); } }
     if (o.op === 'entlastung' && !istTag(o.woche)) f.push(`${wo}: entlastung braucht woche (Datum)`);
     if (o.wdh && !(Array.isArray(o.wdh) && o.wdh.length === 2 && o.wdh[0] <= o.wdh[1])) f.push(`${wo}: wdh ist [min, max]`);
+    vorgabe(o, wo);
     if (o.saetze && !(o.saetze >= 1 && o.saetze <= 8)) f.push(`${wo}: saetze zwischen 1 und 8`);
   } };
   if ((a.vorschlaege ?? []).length > 3) f.push('vorschlaege: höchstens 3 auf einmal');
@@ -140,7 +146,7 @@ export function pruefeAntwort(a, { plan, ziele, trainer, inbox }) {
   if (a.tipp) { text(a.tipp.text, 'tipp.text', 220); offen(a.tipp, 'tipp'); }
   for (const z of a.ziele ?? []) { if (!ziele.ziele.some(x => x.id === z.id)) f.push(`ziele: ${z.id} gibt es nicht`); if (!z.plan?.phasen?.length) f.push('ziele: plan.phasen fehlt'); for (const p of z.plan?.phasen ?? []) { text(p.name, 'ziele.phasen.name', 30); text(p.text, 'ziele.phasen.text', 260); if (!(p.wochen >= 1 && p.wochen <= 16)) f.push('ziele.phasen.wochen: 1 bis 16'); (p.uebungen ?? []).forEach(u => ue(u, 'ziele.phasen')); } for (const q of z.plan?.quellen ?? []) if (!/^https:\/\//.test(q.link ?? '') || !q.titel) f.push('ziele.quellen: titel und link (https) nötig'); offen(z, 'ziele'); }
   ops(a.plan, 'plan');
-  for (const e of a.einheiten ?? []) { if (!e.id || !e.name || !Array.isArray(e.uebungen) || !e.uebungen.length) f.push('einheiten: id, name und uebungen nötig'); for (const u of e.uebungen ?? []) { ue(u.uebung, 'einheiten'); if (!(u.saetze >= 1 && u.saetze <= 8) || !(Array.isArray(u.wdh) && u.wdh.length === 2)) f.push(`einheiten: ${u.uebung} braucht saetze und wdh [min, max]`); } if (new Set(e.uebungen?.map(u => u.uebung)).size !== e.uebungen?.length) f.push(`einheiten: in ${e.name} steht eine Übung doppelt`); }
+  for (const e of a.einheiten ?? []) { if (!e.id || !e.name || !Array.isArray(e.uebungen) || !e.uebungen.length) f.push('einheiten: id, name und uebungen nötig'); for (const u of e.uebungen ?? []) { ue(u.uebung, 'einheiten'); vorgabe(u, 'einheiten'); if (!(u.saetze >= 1 && u.saetze <= 8) || !(Array.isArray(u.wdh) && u.wdh.length === 2)) f.push(`einheiten: ${u.uebung} braucht saetze und wdh [min, max]`); } if (new Set(e.uebungen?.map(u => u.uebung)).size !== e.uebungen?.length) f.push(`einheiten: in ${e.name} steht eine Übung doppelt`); }
   for (const s of a.spiele ?? []) if (!istTag(s.datum) || (s.zeit && !/^\d\d:\d\d$/.test(s.zeit))) f.push('spiele: datum JJJJ-MM-TT, zeit HH:MM');
   if (a.einheiten || a.plan) offen([a.einheiten, a.plan], 'plan');
   return [...new Set(f)];

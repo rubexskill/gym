@@ -8,6 +8,7 @@ import { uebung, setzeEigene, istAusdauer } from './uebungen.js';
 import { lage as rechneLage } from './athlytic.js';
 import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang } from './ratgeber.js';
 import { sammle, abgleich } from './uhr.js';
+import { zonen as rechneZonen, mitPuls, laufAuswertung, letzterLauf as letzter } from './puls.js';
 import { istGeloescht } from './mischen.js';
 import { angabe } from './werte.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
@@ -141,12 +142,20 @@ export const meineAngabe = feld => angabe(hole('koerper'), feld);
 export { speichere, entferne, geraet, hole, uebung };
 export const aendereZiel = (id, teil) => { const z = ziele().find(x => x.id === id); return z && speichere('ziele', 'ziele', { ...z, ...teil }); };
 
+// ── Pulszonen ─────────────────────────────────────────────
+export const zonen = () => einmal('zonen', () => rechneZonen({ koerper: hole('koerper'), tage: hole('athlytic').tage, einheiten: einheiten(), sport: training().sport, heute: heute() }));
+export const auswertung = e => laufAuswertung(e, zonen());
+export const letzterLauf = () => einmal('letzterLauf', () => letzter(einheiten(), zonen(), heute()));
+
 // ── Trainings von der Uhr ─────────────────────────────────
 /** Geplante Einheit für einen Tag. War sie schon weitergerückt, zählt die nächste derselben Art in dieser Woche. */
 const geplantAm = (t, art) => woche(t).find(x => x.datum >= t && x.einheit && istAusdauer(x.einheit) === (art === 'lauf') && (x.datum === t || art === 'kraft'))?.einheit ?? null;
 /** Trägt ein, was die Uhr aufgezeichnet hat. Gibt kurze Texte zurück, was neu ist. Mehrmals aufrufen schadet nicht. */
 export function uebernimmUhr() {
-  const d = training(), x = abgleich({ heute: heute(), liste: sammle(hole('athlytic').tage, geraet.hole('uhr', [])), training: d, sport, geplant: geplantAm, weg: (liste, id) => istGeloescht(d.geloescht, liste, id) });
+  const mess = geraet.hole('uhrWerte', []), k = hole('koerper');
+  // Gewicht und Ausdauerwert aus Apple Health: je Tag einer, selbst Eingetragenes bleibt
+  speichereAlle('koerper', 'werte', mess.filter(w => !k.werte.some(v => v.art === w.art && v.datum === w.datum) && !istGeloescht(k.geloescht, 'werte', `${w.art}-${w.datum}`)).map(w => ({ id: `${w.art}-${w.datum}`, ...w, von: 'uhr' })));
+  const d = training(), x = abgleich({ heute: heute(), liste: mitPuls(sammle(hole('athlytic').tage, geraet.hole('uhr', [])), geraet.hole('uhrPuls', [])), training: d, sport, geplant: geplantAm, weg: (liste, id) => istGeloescht(d.geloescht, liste, id) });
   speichereAlle('training', 'sport', x.sport); speichereAlle('training', 'einheiten', x.einheiten);
   for (const id of x.weg) entferne('training', 'einheiten', id);
   return x.neu;

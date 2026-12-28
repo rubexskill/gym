@@ -11,17 +11,19 @@ const THEMEN = { ausdauer: /ausdauer|kondition|laufen|puste/i, sprung: /sprung|s
 /** Rang eines Themas in den Prioritäten, 0 = ganz oben, 9 = steht nicht drin */
 export const rang = (prio, thema) => { const i = (prio ?? []).findIndex(p => THEMEN[thema]?.test(p.name ?? '')); return i < 0 ? 9 : i; };
 
+/** Vorgaben für Läufe: Pulszone, Strecke, Tempo je km ("6:30") */
+const vorgaben = a => Object.fromEntries(['zone', 'km', 'tempo'].filter(k => a[k] != null).map(k => [k, a[k]]));
 /** Änderungen am Plan, wie sie auch Claude in vorschlaege.json schreibt. Rückgabe: neuer Plan oder null, wenn nichts passt. */
 export function wendeAn(plan, aenderung) {
   let e = plan.einheiten, anders = false;
   const p = { ...plan };
   const jede = (id, f) => { e = e.map(x => { if (id && x.id !== id) return x; const u = f(x.uebungen); if (!u) return x; anders = true; return { ...x, uebungen: u }; }); };
-  const punkt = a => { const u = uebung(a.uebung); return { id: a.uebung, uebung: a.uebung, saetze: a.saetze ?? u.saetze, wdh: a.wdh ?? u.wdh, pause: a.pause ?? u.pause }; };
+  const punkt = a => { const u = uebung(a.uebung); return { id: a.uebung, uebung: a.uebung, saetze: a.saetze ?? u.saetze, wdh: a.wdh ?? u.wdh, pause: a.pause ?? u.pause, ...vorgaben(a) }; };
   for (const a of [aenderung].flat().filter(Boolean)) {
     if (a.op === 'dazu') jede(a.einheit, l => { if (l.some(x => x.uebung === a.uebung)) return null; const n = [...l]; n.splice(a.stelle ?? n.length, 0, punkt(a)); return n; });
     else if (a.op === 'weg') jede(a.einheit, l => (l.some(x => x.uebung === a.uebung) ? l.filter(x => x.uebung !== a.uebung) : null));
     else if (a.op === 'tausch') jede(a.einheit, l => (l.some(x => x.uebung === a.von) && !l.some(x => x.uebung === a.zu) ? l.map(x => (x.uebung === a.von ? { ...punkt({ uebung: a.zu, saetze: x.saetze }), ...(x.super && { super: x.super }) } : x)) : null));
-    else if (a.op === 'saetze') jede(a.einheit, l => (l.some(x => x.uebung === a.uebung) ? l.map(x => (x.uebung === a.uebung ? { ...x, ...(a.saetze && { saetze: a.saetze }), ...(a.wdh && { wdh: a.wdh }), ...(a.pause && { pause: a.pause }) } : x)) : null));
+    else if (a.op === 'saetze') jede(a.einheit, l => (l.some(x => x.uebung === a.uebung) ? l.map(x => (x.uebung === a.uebung ? { ...x, ...(a.saetze && { saetze: a.saetze }), ...(a.wdh && { wdh: a.wdh }), ...(a.pause && { pause: a.pause }), ...vorgaben(a) } : x)) : null));
     else if (a.op === 'entlastung') { const w = montag(a.woche); if (!(p.entlastungen ?? []).some(x => x.id === w)) { p.entlastungen = [...(p.entlastungen ?? []), { id: w }]; anders = true; } }
     else if (a.op === 'einheit' && a.neu?.id && a.neu.name && a.neu.uebungen?.length) { if (!e.some(x => x.id === a.neu.id)) { e = [...e, { ...a.neu, uebungen: a.neu.uebungen.map(x => ({ ...punkt(x), ...(x.super && { super: x.super }) })) }]; anders = true; } }
     else if (a.op === 'ausdauer' && a.wert >= 0 && a.wert <= 3) { p.regeln = { ...p.regeln, ausdauer: a.wert }; anders = true; }
