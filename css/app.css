@@ -307,3 +307,5 @@ svg{display:block}.pfeil{color:var(--pfeil);font-weight:400}
 .held h2.lang{font-size:26px;line-height:1.14;-webkit-line-clamp:3}
 .heldtext>p:not(.titel){max-width:26ch}
 .eh-bild,.eh-3d{transform:translate3d(-3%,0,0)}
+
+.hilfe summary{list-style:none;color:var(--blau);font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer}.hilfe summary::-webkit-details-marker{display:none}.hilfe .hinweis{padding-bottom:8px}

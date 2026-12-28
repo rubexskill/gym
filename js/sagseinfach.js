@@ -45,7 +45,7 @@ aktionen.sagsEinfach = () => {
     knopf.disabled = !text; geraet.setze('entwurf', text || null);
     vor.innerHTML = String(text ? html`${e.taten.length ? html`<div class="gruppe">${e.taten.map(t => { const [bild, titel, unter] = zeile(t); return html`<div class="gzl bildzl"><span class="uebild">${bild}</span><span class="links">${titel}<small>${unter}</small></span><span class="gruenhaken">${ICON.haken}</span></div>`; })}</div>` : ''}
         ${e.rest ? html`<div class="anclaude">${ICON.trainer}<span><b>Geht an Claude</b><small>${tresor() ? '„' + e.rest + '“ wird beim nächsten Lauf gelesen.' : 'Bleibt auf dem Gerät, bis du das Gym-Passwort einrichtest.'}</small></span></div>` : ''}`
-      : html`<p class="hinweis mikrotipp">${ICON.mikro} Tipp unten auf der Tastatur auf das Mikrofon und sprich.</p><div class="beispiele">${BEISPIELE.map(x => html`<button data-bsp="${x}">${x}</button>`)}</div>`);
+      : html`<p class="hinweis mikrotipp">${ICON.mikro} Tipp unten auf der Tastatur auf das Mikrofon und sprich.</p><details class="hilfe"><summary>Kein Mikrofon zu sehen?</summary><p class="hinweis">Öffne die iOS-Einstellungen, dann „Allgemein“, „Tastatur“ und schalte „Diktierfunktion aktivieren“ ein. Fehlt der Schalter, sperrt ihn die Bildschirmzeit unter „Inhalte & Datenschutz“.</p></details><div class="beispiele">${BEISPIELE.map(x => html`<button data-bsp="${x}">${x}</button>`)}</div>`);
   };
   zeichne(); feld.focus({ preventScroll: true });
   feld.addEventListener('input', zeichne);

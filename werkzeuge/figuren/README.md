@@ -8,3 +8,4 @@ Nötig: Python 3 mit `numpy`, `scipy`, `bpy` (Blender als Modul) und die MakeHum
 2. `bewegungen.py`: jede Übung ist eine kleine Funktion mit der Haltung bei `u=0` (Start) und `u=1` (Ende). Neue Übung: hier ergänzen und in `daten/uebungen.json` eintragen.
 3. `python bilder.py <ordner>/app.npz <ziel> vorschau <id>` zum Ansehen, `python bilder.py <ordner>/fein.npz <ziel> fertig` für die echten Bilder (etwa 30 s je Bild), danach als WebP nach `bilder/uebungen/`.
 4. `python export.py <ordner>/app.npz ../../daten` schreibt `modell.bin` und `bewegungen.json`.
+5. Hockey: Die Szenen stehen in `hockey.py`, gerechnet wird in `spieler.py`. `python pruefe_hockey.py <ordner>/app.npz <szene…>` prüft jedes Bild (Hände, Gelenke, Boden, Füße), `python hockey_export.py <ordner>/app.npz ../../daten/hockey.json [szene…]` schreibt die Datei für die App. Welche Übung welche Szene zeigt, steht in `js/hockey.js`.

@@ -1,6 +1,18 @@
 # Fortschritt Gym-App
 
-Version 4. Bauauftrag (v1), Feedback v2 und v3 und die Politur aus der Nacht sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 5. Bauauftrag (v1), Feedback v2 und v3, die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Politur 2, nur die bekannten Fehler (Version 5)
+| Fehler | In der Gym-App |
+|---|---|
+| Mikrofon nach Ablehnen nicht mehr erteilbar | Betrifft Gym nicht: Die App fragt nie selbst nach dem Mikrofon, sie nutzt das Diktat der iOS-Tastatur. Fehlt dort das Mikrofon, steht der Weg jetzt bei „Sag's einfach“ |
+| Kamera | Fotos kommen über die iOS-Auswahl, die lässt sich immer neu öffnen. Hilfe steht im Monats-Check. Dasselbe Bild lässt sich nach einem Fehler noch einmal wählen |
+| Hängt bei „Moment …“ | Gab es hier bei „Gleicht ab …“ und „Prüfe …“, wenn GitHub nicht antwortet. Nach 25 Sekunden kommt jetzt eine klare Meldung, danach geht ein neuer Versuch |
+| Tagesplan-Mikro ohne Tastatur, „Gute Nacht“ | Gibt es nur im Dashboard. Gym hat keine Begrüßung. **Muss in `steuerzentrale` behoben werden** |
+
+**Noch offen, auf Rubens Wunsch später:** das große Selbst-Durchtesten aller Abläufe.
+
+**Auf echten Geräten prüfen:** Hockey-Bewegungen flüssig? Text am iPad links ganz da? Trägt sich ein Lauf nach dem Kurzbefehl selbst ein? Zählt Hockey, das als Lauf aufgezeichnet wurde, als Hockey?
 
 ## Fürs Hockey (Version 4)
 - **Elf echte Bewegungen eines Verteidigers** statt einer Pose: Block, hoher Ball, Pass abfangen, Schlenzer, Schlag, Stechen, Ball führen, Antritt, seitlich mitgehen, rückwärts stellen, zurücklaufen. Alle laufen als Schleife.

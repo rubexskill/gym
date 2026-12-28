@@ -323,3 +323,16 @@ gruppe('Uhr', async t => {
     await k(s, '[data-akt=einstellungen]'); assert.match(await text(s, '.blatt'), /Trainings von der Uhr/); await k(s, '[data-akt=uhrAnleitung]'); assert.match(await text(s, '.blatt'), /Apple Watch-Training/); await zu(s);
   });
 });
+
+gruppe('Hängt nie', async t => {
+  t.test('GitHub antwortet nicht: Prüfen und Abgleich enden mit klarer Meldung, neuer Versuch geht', async () => {
+    const g = new FalschesGitHub({ 'dashboard-daten/plan.json': '{}' }), echt = g.route.bind(g); let stumm = true; g.route = r => (stumm ? new Promise(() => {}) : echt(r));
+    const s = await auf(IPHONE, { daten: {}, geraet: { dash: undefined }, github: g }); await k(s, '[data-akt=einstellungen]'); await setze(s, '[data-token] [name=token]', 'github_pat_test'); await k(s, '[data-token] .blau'); assert.match(await text(s, '[data-token] .blau'), /Prüfe/);
+    await w(s, 26e3, 300); assert.match(await text(s, '[data-token]'), /Keine Verbindung/); assert.equal(await text(s, '[data-token] .blau'), 'Verbinden'); assert.equal(await s.evaluate(() => document.querySelector('[data-token] .blau').disabled), false);
+    stumm = false; await k(s, '[data-token] .blau'); await bis(s, async () => /Verbunden/.test(await text(s, '.blatt')), 'verbunden'); await bis(s, async () => /Abgeglichen/.test(await text(s, '#h-fuss')), 'abgeglichen');
+    stumm = true; await s.evaluate(() => dispatchEvent(new Event('online'))); await w(s, 200); assert.match(await text(s, '#h-fuss'), /Gleicht ab/); await w(s, 26e3, 300); assert.match(await text(s, '#h-fuss'), /Offline/); await zu(s);
+  });
+  t.test('Kein Mikrofon auf der Tastatur: Hilfe steht da, App fragt selbst nie nach Mikrofon oder Kamera', async () => {
+    const s = await auf(); await k(s, '[data-akt=sagsEinfach]'); await k(s, '.sagvorschau summary'); assert.match(await text(s, '.sagvorschau'), /Diktierfunktion aktivieren/); assert.equal(await s.evaluate(() => { const r = document.querySelector('.sagvorschau details').getBoundingClientRect(); return r.right <= innerWidth && r.height > 60; }), true); await zu(s);
+  });
+});
