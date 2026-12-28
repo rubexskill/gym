@@ -74,7 +74,7 @@ async function lies() {
   z('\n## Ziele');
   for (const x of ziele.ziele) { const m = messungen(x, { tests: training?.tests ?? [], einheiten: e }), p = training && prognose(x, m, HEUTE); z('- id ', x.id, ': ', x.titel, ', Start ', x.start ?? '?', ', Ziel ', x.ziel ?? '?', ' ', x.einheit ?? '', ' bis ', x.bis ?? '?', p ? `, jetzt ${p.jetzt}, Prognose ${p.amEnde}` : '', ', Plan von ', x.plan?.von ?? (x.plan ? 'claude' : 'niemand'), x.plan?.phasen ? ': ' + x.plan.phasen.map(f => `${f.name} (${f.wochen} Wo)`).join(' → ') : ''); }
   if (!ziele.ziele.length) z('keine');
-  z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.filter(x => !istAusdauer(x)).length, '× Kraft pro Woche, Läufe: ', plan.regeln?.ausdauer ?? 'automatisch', ', Position im Hockey: ', plan.regeln?.position ?? 'nicht gesetzt');
+  z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.filter(x => !istAusdauer(x)).length, '× Kraft pro Woche, Läufe: ', plan.regeln?.ausdauer ?? 'automatisch', ', Position im Hockey: ', [plan.regeln?.position ?? 'nicht gesetzt', plan.regeln?.halleRolle && 'Halle ' + plan.regeln.halleRolle, plan.regeln?.feldRolle && 'Feld ' + plan.regeln.feldRolle].filter(Boolean).join(', '));
   for (const x of plan.einheiten) z('- ', x.id, ' „', x.name, '“: ', x.uebungen.map(y => `${y.uebung} ${y.saetze}×${zielText(uebung(y.uebung), y.wdh)}${y.super ? ' (Supersatz)' : ''}`).join(', '));
   if (plan.entlastungen?.length) z('Leichte Wochen ab: ', plan.entlastungen.map(x => x.id).slice(-4).join(', '));
   z('\n## Nächste 10 Tage');

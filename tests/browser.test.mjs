@@ -284,6 +284,10 @@ gruppe('Hockey', async t => {
       assert.equal(await s.evaluate(() => { const e = document.querySelector('.eh-inhalt'), d = document.createElement('div'); d.style.cssText = 'width:3000px;height:1px;flex:none'; e.append(d); e.scrollLeft = 200; return new Promise(f => setTimeout(() => { d.remove(); f(e.scrollLeft); }, 80)); }).catch(() => 0), 0, 'bleibt gerade');
       await k(s, '[data-akt=ehSo]'); await k(s, '[data-feld="1"]'); assert.match(await text(s, '.feldsatz'), /Block/); assert.deepEqual(await raus(), []); await zu(s);
     });
+  t.test('Verteidiger: Rolle wählen, Bewegung ansehen, steht im Plan', async () => {
+    const s = await auf(IPHONE); await k(s, '#leiste [data-wert=plan]'); await k(s, '[data-akt=position]'); if (!(await text(s, '[data-rolle]'))) await k(s, '[data-pos=abwehr]'); await k(s, '[data-wo=halle][data-rolle=rechts]'); await k(s, '[data-wo=feld][data-rolle=aussen]');
+    const r = (await daten(s, 'plan')).regeln; assert.deepEqual([r.position, r.halleRolle, r.feldRolle], ['abwehr', 'rechts', 'aussen']); await k(s, '[data-szene=rueckwaerts]'); assert.match(await text(s, '.blatt'), /Rückwärts stellen/); assert.match(await text(s, '.blatt'), /Ausfallschritte/); await k(s, '.blatt [data-zu]'); await k(s, '.blatt [data-zu]'); assert.match(await text(s, '.posknopf'), /Verteidiger, Feld außen/); await zu(s);
+  });
   t.test('kein Reiter, wo nichts passt; jede Übung zeigt ihre eigene Bewegung', async () => {
     const s = await auf(); const l = await s.evaluate(async () => { const m = await import('/js/uebungsblatt.js'), aus = {}; for (const id of ['kabelfliegende', 'bankdruecken', 'schulterdruecken', 'rudern', 'seitheben', 'ausfallschritte']) { const b = m.zeigeUebung(id); aus[id] = !!b.el.querySelector('[data-feld="1"]'); b.el.querySelector('[data-feld="1"]')?.click(); aus[id + '!'] = b.el.querySelector('.feldsatz b')?.textContent ?? ''; b.zu(); } return aus; });
     assert.equal(l.kabelfliegende, false); assert.equal(new Set(['bankdruecken', 'schulterdruecken', 'rudern', 'seitheben', 'ausfallschritte'].map(x => l[x + '!'])).size, 5); await zu(s);

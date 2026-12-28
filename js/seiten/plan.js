@@ -7,11 +7,12 @@ import { uebung, kurzName, bereiche, istAusdauer, istLauf } from '../uebungen.js
 import { zielText, dauerS } from '../logik.js';
 import { grund, istBeine } from '../planer.js';
 import { sortierbar } from '../sortieren.js';
-import { waehleUebung } from '../uebungsblatt.js';
+import { waehleUebung, zeigeSzene } from '../uebungsblatt.js';
 import { TAGE, datumVon, plusTage, kurzesDatum, kurzZeit, montag } from '../zeit.js';
 import { ersetze } from '../speicher.js';
 import { belege, planWarum, quellenFuer } from '../quellen.js';
-import { POSITIONEN } from '../profil.js';
+import { POSITIONEN, ROLLEN, position, saison } from '../profil.js';
+import { SZENEN } from '../hockey.js';
 import { rang } from '../ratgeber.js';
 import * as S from '../stand.js';
 
@@ -34,7 +35,7 @@ export function zeichne(el) {
       ${prio.length ? html`<div class="prios">${prio.map((x, i) => html`<div class="priozl" data-zeile="${x.id}"><span class="nr">${i + 1}</span><button class="links" data-akt="prioWeg" data-id="${x.id}"><b class="eine">${x.name}</b></button><span class="griff" aria-label="Verschieben">${ICON.griff}</span></div>`)}</div>` : ''}<p class="hinweis">Zieh sie in deine Reihenfolge. Plan und Vorschläge richten sich danach, und Hockey gibt immer den Rahmen vor.</p>${rang(prio, 'ausdauer') === 9 ? html`<button class="knopf zweit" data-akt="prioVorschlag">Ausdauer, Sprungkraft, Aussehen</button>` : ''}</section>
     ${sp.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Spiele</h2></div><div class="tagliste">${sp.map(s => html`<button class="tagzl spiel" data-akt="spielZeigen" data-id="${s.id}"><span class="wann"><b>${TAGE[datumVon(s.datum).getDay()]}</b><small>${datumVon(s.datum).getDate()}.</small></span><span class="wkreis">${ICON.spiel}</span><span class="links"><b class="eine">${s.titel || 'Spiel'}</b><small>${kurzesDatum(s.datum)}${s.zeit ? ` · ${kurzZeit(s.zeit)} Uhr` : ''}</small></span>${PFEIL}</button>`)}</div></section>` : ''}</div></div>
     <section class="karte"><div class="kopfzeile"><h2 class="titel">Warum dieser Plan?</h2></div>
-      <button class="posknopf" data-akt="position"><span class="wkreis">${ICON.hockey}</span><span class="links"><b>${POSITIONEN[p.regeln?.position]?.name ?? 'Deine Position im Hockey'}</b><small>${POSITIONEN[p.regeln?.position]?.text ?? 'Sag mir, wo du spielst. Dann passen Läufe und Beinübungen dazu.'}</small></span>${PFEIL}</button>${planWarum()}</section>`);
+      <button class="posknopf" data-akt="position"><span class="wkreis">${ICON.hockey}</span><span class="links"><b>${posName(position(p.regeln, S.heute())) || 'Deine Position im Hockey'}</b><small>${position(p.regeln, S.heute())?.text ?? 'Sag mir, wo du spielst. Dann passen Läufe und Beinübungen dazu.'}</small></span>${PFEIL}</button>${planWarum()}</section>`);
   const box = $('.prios', el);
   if (box && !box.dataset.an) { box.dataset.an = 1; sortierbar(box, ids => ersetze('ziele', { prioritaeten: ids.map(id => S.prioritaeten().find(x => x.id === id)) })); }
 }
@@ -59,11 +60,25 @@ aktionen.prioVorschlag = () => ersetze('ziele', { prioritaeten: ['Ausdauer', 'Sp
 aktionen.prioWeg = b => { const r = b.getBoundingClientRect(), p = S.prioritaeten().find(x => x.id === b.dataset.id); menue(r.left, r.bottom, p.name, [{ text: 'Umbenennen', tu: () => formular({ titel: 'Priorität', felder: [{ name: 'name', text: 'Name' }], werte: p, speichern: w => { if (!w.name) return 'Bitte einen Namen.'; S.festePrioritaeten(); S.speichere('ziele', 'prioritaeten', { ...p, name: w.name }); } }) }, { text: 'Entfernen', rot: true, tu: () => { if (S.prioritaeten().length < 2) return meldung('Eine muss bleiben'); S.festePrioritaeten(); const z = S.entferne('ziele', 'prioritaeten', p.id); meldung('Entfernt', { text: 'Rückgängig', tu: z }); } }]); };
 
 // ── Position ──────────────────────────────────────────────
+const posName = q => q && q.name + (q.rolle ? `, ${q.rolle}` : '');
 const meter = m => m.toLocaleString('de-DE');
+const abwehrTeil = r => {
+  const wo = saison(S.heute());
+  return (wo === 'halle' ? ['halle', 'feld'] : ['feld', 'halle']).map(w => {
+    const x = ROLLEN[w][r[w + 'Rolle']];
+    return html`<h3>${w === 'halle' ? 'In der Halle, zu zweit hinten' : 'Auf dem Feld'}</h3><div class="reiter feldwahl" role="group">${Object.entries(ROLLEN[w]).map(([id, y]) => html`<button data-rolle="${id}" data-wo="${w}" aria-pressed="${y === x ? 'true' : 'false'}">${y.name}</button>`)}</div>
+      ${x ? html`<p class="fliess">${x.text}</p><div class="gruppe">${x.szenen.map(z => html`<button class="gzl" data-szene="${z}"><span class="links">${SZENEN[z].name}</span>${PFEIL}</button>`)}</div>` : ''}`;
+  });
+};
 aktionen.position = () => {
-  const b = blatt({ titel: 'Deine Position', dateien: ['plan'], inhalt: () => { const k = S.plan().regeln?.position, q = POSITIONEN[k]; return html`<div class="auswahl zwei">${Object.entries(POSITIONEN).map(([id, x]) => html`<button data-pos="${id}" aria-pressed="${id === k ? 'true' : 'false'}">${x.name}</button>`)}</div>
-      ${q ? html`<p class="fliess">${q.text}</p>${q.zahlen ? html`<h3>So viel laufen Profis dort pro Spiel</h3><div class="gruppe"><div class="gzl"><span class="links">Gesamt</span><b class="ziffern">${meter(q.zahlen.strecke)} m</b></div><div class="gzl"><span class="links">Davon schnell</span><b class="ziffern">${meter(q.zahlen.schnell)} m</b></div><div class="gzl"><span class="links">Davon Sprint</span><b class="ziffern">${meter(q.zahlen.sprint)} m</b></div></div>${belege(['james21'])}` : ''}<p class="hinweis">Passt etwas im Plan nicht dazu, steht ein Vorschlag auf „Heute“.</p>` : html`<p class="hinweis">Danach richten sich die Vorschläge für Läufe und Beine.</p>`}`; } });
-  b.el.addEventListener('click', e => { const k = e.target.closest('[data-pos]')?.dataset.pos; if (k) { S.setzePlan({ regeln: { ...S.plan().regeln, position: S.plan().regeln?.position === k ? null : k } }, false); b.neu(); } });
+  const b = blatt({ titel: 'Deine Position', dateien: ['plan'], inhalt: () => { const r = S.plan().regeln ?? {}, k = r.position, q = POSITIONEN[k]; return html`<div class="auswahl zwei">${Object.entries(POSITIONEN).map(([id, x]) => html`<button data-pos="${id}" aria-pressed="${id === k ? 'true' : 'false'}">${x.name}</button>`)}</div>
+      ${q ? html`<p class="fliess">${q.text}</p>${k === 'abwehr' ? abwehrTeil(r) : ''}${q.zahlen ? html`<h3>So viel laufen Profis dort pro Spiel</h3><div class="gruppe"><div class="gzl"><span class="links">Gesamt</span><b class="ziffern">${meter(q.zahlen.strecke)} m</b></div><div class="gzl"><span class="links">Davon schnell</span><b class="ziffern">${meter(q.zahlen.schnell)} m</b></div><div class="gzl"><span class="links">Davon Sprint</span><b class="ziffern">${meter(q.zahlen.sprint)} m</b></div></div>${belege(k === 'abwehr' ? ['james21', 'lin23'] : ['james21'])}` : ''}<p class="hinweis">${k === 'abwehr' ? 'Gemessen auf dem Feld. Für Verteidiger in der Halle haben wir keine Studie gefunden, das ist aus dem Spiel abgeleitet. Von November bis Februar richten sich die Vorschläge nach der Halle, sonst nach dem Feld.' : 'Passt etwas im Plan nicht dazu, steht ein Vorschlag auf „Heute“.'}</p>` : html`<p class="hinweis">Danach richten sich die Vorschläge für Läufe und Beine.</p>`}`; } });
+  b.el.addEventListener('click', e => {
+    const k = e.target.closest('[data-pos]')?.dataset.pos, r = e.target.closest('[data-rolle]')?.dataset, z = e.target.closest('[data-szene]')?.dataset.szene, alt = S.plan().regeln ?? {};
+    if (z) return zeigeSzene(z);
+    if (k) S.setzePlan({ regeln: { ...alt, position: alt.position === k ? null : k } }, false); else if (r) S.setzePlan({ regeln: { ...alt, [r.wo + 'Rolle']: alt[r.wo + 'Rolle'] === r.rolle ? null : r.rolle } }, false); else return;
+    b.neu();
+  });
 };
 
 // ── Einheit bearbeiten ────────────────────────────────────

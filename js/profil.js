@@ -5,11 +5,35 @@ import { plusTage, tageBis } from './zeit.js';
 
 /** Laufwerte pro Spiel: James 2021, 71 Länderspiele der Männer auf dem Feld. Für Torhüter gibt es dort keine. */
 export const POSITIONEN = {
-  abwehr: { name: 'Abwehr', zahlen: { strecke: 5223, schnell: 998, sprint: 315 }, text: 'Du bist lange auf dem Feld und läufst am meisten. Wichtig sind Grundlage, tiefe Haltung und der weite Schritt zum Ball.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte' },
+  abwehr: { name: 'Verteidiger', zahlen: { strecke: 5223, schnell: 998, sprint: 315 }, text: 'Du bist lange auf dem Feld und läufst am meisten. Wichtig sind Grundlage, tiefe Haltung und der weite Schritt zum Ball.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte' },
   mitte: { name: 'Mittelfeld', zahlen: { strecke: 4945, schnell: 1299, sprint: 437 }, text: 'Du läufst am meisten schnell. Wichtig sind lange, harte Intervalle und schnelle Erholung dazwischen.', lauf: 'intervalle_4x4', kraft: 'bulgarisch' },
   sturm: { name: 'Sturm', zahlen: { strecke: 4453, schnell: 1266, sprint: 445 }, text: 'Kürzere Einsätze, dafür viel Tempo. Wichtig sind Sprints mit kurzer Pause und der Antritt.', lauf: 'sprints', kraft: 'bulgarisch' },
   tor: { name: 'Tor', zahlen: null, text: 'Du läufst wenig, musst aber schnell zur Seite und weit raus. Wichtig sind Seitsprünge und Ausfallschritte.', lauf: 'intervalle_15_15', kraft: 'ausfallschritte' },
 };
+
+/**
+ * Abwehr genauer: Rolle in der Halle (zu zweit hinten) und auf dem Feld. Typische Bewegungen: Kennungen aus hockey.js.
+ * Für die Halle gibt es keine Messwerte zu Verteidigern, das ist aus dem Spiel abgeleitet und steht auch so da.
+ */
+export const ROLLEN = {
+  halle: {
+    rechts: { name: 'Rechts', text: 'Zu zweit hinten deckst du viel Raum. Außen an der Bande hilft dir die Vorhand, nach innen brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['seitwaerts', 'block', 'abfangen', 'antritt'] },
+    links: { name: 'Links', text: 'Zu zweit hinten deckst du viel Raum. Zur Mitte hilft dir die Vorhand, an der Bande brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['seitwaerts', 'block', 'abfangen', 'antritt'] },
+  },
+  feld: {
+    aussen: { name: 'Außen', text: 'Lange Wege an der Linie: mit nach vorn und bei Ballverlust sofort zurück. Dazu rückwärts stellen und im richtigen Moment stechen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['lauf', 'rueckwaerts', 'stechen', 'fuehren'] },
+    innen: { name: 'Innen', text: 'Du sicherst die Mitte, stellst den Gegner und eröffnest mit Schlag und Schlenzer. Dazu kurze Antritte und hohe Bälle.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['rueckwaerts', 'schlenzer', 'schlag', 'hoch'] },
+    beides: { name: 'Beides', text: 'Außen lange Wege vor und zurück, innen stellen, absichern und lange Bälle spielen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['rueckwaerts', 'lauf', 'schlenzer', 'stechen'] },
+  },
+};
+/** November bis Februar wird meist in der Halle gespielt, sonst auf dem Feld (Faustregel). */
+export const saison = datum => ([11, 12, 1, 2].includes(Number(datum.slice(5, 7))) ? 'halle' : 'feld');
+/** Position mit der Rolle, die gerade zählt: { …POSITIONEN[x], id, rolle, text, lauf, kraft } oder null */
+export function position(regeln, datum) {
+  const p = POSITIONEN[regeln?.position]; if (!p) return null;
+  const wo = saison(datum), r = regeln.position === 'abwehr' ? ROLLEN[wo][regeln[wo + 'Rolle']] : null, ort = wo === 'halle' ? 'Halle' : 'Feld';
+  return { ...p, id: regeln.position, wo, ...(r ? { rolle: `${ort} ${r.name === 'Beides' ? 'außen und innen' : r.name.toLowerCase()}`, text: r.text, lauf: r.lauf, kraft: r.kraft, szenen: r.szenen } : {}) };
+}
 
 /** Muskeln, die man sieht, und eine Übung, die sie trifft */
 export const SICHTBAR = { brust: 'kabelfliegende', latissimus: 'latzug', schulterSeite: 'seitheben', schulterHinten: 'face_pulls', bizeps: 'hammercurls', trizeps: 'trizepsdruecken', bauch: 'beinheben', quadrizeps: 'beinpresse', beinbeuger: 'rum_kreuzheben', po: 'hip_thrust' };

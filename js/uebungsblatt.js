@@ -5,7 +5,7 @@ import { aktionen } from './akt.js';
 import { figur } from './bausteine.js';
 import { uebung, suche, hatBild, bewegungVon, istLauf, MUSKELN, alle } from './uebungen.js';
 import { ansicht, kann3d, GLUT } from './koerper3d.js';
-import { fuersHockey } from './hockey.js';
+import { fuersHockey, SZENEN } from './hockey.js';
 import { satzText, kg, trend } from './logik.js';
 import { verlaufDiagramm } from './diagramm.js';
 import { kurzesDatum } from './zeit.js';
@@ -90,3 +90,15 @@ function eigeneUebung(name, beiWahl) {
     } });
 }
 aktionen.uebungVerlauf = b => zeigeUebung(b.dataset.id, { teil: 'verlauf' });
+
+/** Eine Bewegung aus dem Hockey allein zeigen, mit den Übungen, die dafür da sind. */
+export function zeigeSzene(id) {
+  const z = SZENEN[id], l = alle().filter(u => fuersHockey(u.id)?.szene === id).slice(0, 5); let a3 = null;
+  const b = blatt({ titel: z.name, art: 'uebungsblatt', beimZu: () => a3?.weg(), inhalt: html`<div class="vorfuehrung"><div class="vbild"></div><canvas></canvas></div>
+      <div class="muskelzeile">${Object.keys(z.muskeln).filter(m => z.muskeln[m] === 1).map(m => html`<span class="blau_">${MUSKELN[m]}</span>`)}</div>
+      <h3>Das hilft dafür</h3><div class="gruppe">${l.map(u => html`<button class="gzl bildzl" data-id="${u.id}"><span class="uebild">${figur(u.id)}</span><span class="links">${u.name}</span>${PFEIL}</button>`)}</div>` });
+  b.el.addEventListener('click', e => { const u = e.target.closest('[data-id]'); if (u) zeigeUebung(u.dataset.id); });
+  const ohne = () => { const v = $('.vorfuehrung', b.el); if (v) v.outerHTML = '<p class="hinweis">Die Bewegung lässt sich gerade nicht zeigen.</p>'; };
+  if (!kann3d()) ohne(); else setTimeout(async () => { try { const c = $('.vorfuehrung canvas', b.el); if (!c) return; a3 = await ansicht(c, { uebung: 'hockey_' + id, muskeln: Object.fromEntries(Object.entries(z.muskeln).map(([m, w]) => [m, w === 1 ? { farbe: GLUT.blau, wert: .85 } : { farbe: GLUT.blau2, wert: .8 }])), bewegt: false }); if (!b.el.isConnected) return a3.weg(); setTimeout(() => { $('.vorfuehrung', b.el)?.classList.add('drei'); a3.laufe(true); }, 100); } catch { ohne(); } }, 320);
+  return b;
+}

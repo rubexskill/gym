@@ -150,3 +150,11 @@ test('Prioritäten, Position, Gefühl und Belege', async () => {
   assert.ok(R.arbeitenAn({ einheiten: e, plan: P.BEISPIELPLAN, heute: '2027-03-08' }).some(x => x.id === 'gefuehl-hart'));
   assert.ok(!JSON.stringify(R.arbeitenAn({ einheiten: e, plan: P.BEISPIELPLAN, heute: '2027-03-08' })).includes('undefined'));
 });
+
+test('Verteidiger: Rolle in Halle und Feld bestimmt Lauf und Kraft, je nach Jahreszeit', async () => {
+  const F = await import('../js/profil.js'), H = await import('../js/hockey.js'), r = { position: 'abwehr', halleRolle: 'rechts', feldRolle: 'aussen' };
+  const h = F.position(r, '2027-01-10'), f = F.position(r, '2027-05-10');
+  assert.deepEqual([h.rolle, h.lauf, h.kraft], ['Halle rechts', 'intervalle_15_15', 'seitspruenge']); assert.deepEqual([f.rolle, f.lauf], ['Feld außen', 'intervalle_4x4']);
+  assert.equal(F.position({ position: 'abwehr' }, '2027-01-10').rolle, undefined); assert.equal(F.position({}, '2027-01-10'), null);
+  for (const w of Object.values(F.ROLLEN)) for (const x of Object.values(w)) { for (const z of x.szenen) assert.ok(H.SZENEN[z], z); assert.ok(ALLE.some(u => u.id === x.lauf) && ALLE.some(u => u.id === x.kraft)); }
+});
