@@ -1,8 +1,23 @@
 # Fortschritt Gym-App
 
-Version 1. Alles aus dem Bauauftrag ist gebaut. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Noch nicht auf einem echten iPhone getestet**, und der stündliche Auftrag lief bisher nur mit erfundenen Daten.
+Version 2. Bauauftrag (v1) und Feedback vom 27.12. (v2) sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
 
-## Fertig
+## Neu in Version 2
+**Aussehen und Bedienung**
+- A: Mikro sitzt genau mittig im Knopf.
+- B: Die Figur bleibt in der Kachel.
+- C: Kein Gummiband-Scrollen mehr, nur der Inhalt scrollt.
+- D: Leiste ganz unten. Der schwarze Streifen kommt von einem Fehler in iOS (das Fenster der App ist um die Statusleiste zu kurz). Die App gleicht ihn jetzt aus. **Das muss Ruben am iPhone bestätigen.** Unten in den Einstellungen steht eine Zeile mit den Maßen, die hilft, falls der Streifen noch da ist.
+- E: Trennlinien sind gerade und dünn. F: In Listen stehen kurze Namen, der volle Name steht im Übungsblatt.
+
+**Inhalt**
+1. **Fürs Hockey:** Beim Training und im Übungsblatt zeigt der Knopf „Hockey“ die passende Bewegung. Grün leuchtet, was du gerade trainierst, blau, was im Hockey mitarbeitet. Dazu ein kurzer Satz.
+2. **Ausdauer:** 4×4-Intervalle, 15/15, Sprints und lockerer Dauerlauf. Der Wochenplan legt sie um Hockey und Spiele herum, in Wochen ohne Hockey sind es mehr. Die Intervall-Uhr piept bei jedem Wechsel, hakt selbst ab und läuft nach Neuladen oder App-Wechsel richtig weiter. Bei wenig Erholung bietet die App lockeres Laufen an.
+3. **Prioritäten:** Vorgabe ist Ausdauer, Sprungkraft, Aussehen. Hockey ist der Rahmen. Vorschläge sind danach sortiert.
+4. **Quellen:** „Warum dieser Plan?“ mit antippbaren Studien, auch bei Übungen, Vorschlägen und Zielen. Dabei steht, wer untersucht wurde. Was nur Faustregel ist, steht auch so da.
+5. **Dein Profil:** Hockey-Position, Stärken, Schwächen und wie sich deine Sätze anfühlen. Daraus kommen Vorschläge.
+
+## Seit Version 1
 1. **Figuren:** eigenes 3D-Modell, 54 Übungen, animiert und drehbar, trainierte Muskeln leuchten. 108 Bilder im selben Stil.
 2. **Heute und Training:** Aufwärmen passend zum Tag, Sätze antippen, Aufwärmsätze, Supersätze, Pausen-Timer mit +30 s, leicht/passt/hart, Tauschen, „Kürzer (30 Min)“, Scheiben-Rechner, Steigern oder Halten. Nach einem Neustart geht es genau dort weiter.
 3. **Sag's einfach:** versteht Sätze, Spiele, Sport, Tests und Ausfälle ohne KI. Der Rest geht an Claude.
@@ -15,13 +30,14 @@ Version 1. Alles aus dem Bauauftrag ist gebaut. Getestet im Browser mit iPhone- 
 10. **Claude-Auftrag:** Werkzeug, [Anleitung](werkzeuge/auftrag/ANLEITUNG.md) und [fertiger Prompt](werkzeuge/auftrag/PROMPT.md).
 
 ## Als Nächstes
-- Auf dem echten iPhone ausprobieren: Tastatur, Ton in der Pause, Ruckeln
+- Auf dem echten iPhone prüfen: Streifen unten, Tastatur, Töne der Intervall-Uhr
 - Echten Plan übernehmen (siehe unten)
 - Kachel im Dashboard verlinken (siehe unten, ist nur beschrieben)
 
 ## Fragen an Ruben
-1. Dürfen die Zweige `claude/charming-clarke-uftpi8` in `gym` und `zentrale` auf `main`? Erst dann funktionieren App-Adresse und Auftrag.
-2. Fehlt dir eine Übung? Eigene Übungen kannst du anlegen, sie haben aber keine 3D-Figur. Sag mir, welche ich noch zeichnen soll.
+1. Welche Position spielst du? In der App unter Plan → „Deine Position im Hockey“ antippen, dann passen Läufe und Beinübungen dazu.
+2. Willst du alle acht Wochen einen Test machen (Sprunghöhe und Strecke in 12 Minuten)? Dann sehen wir, ob der Plan wirkt.
+3. Fehlt dir eine Übung? Eigene kannst du anlegen, sie haben aber keine 3D-Figur.
 
 ---
 
