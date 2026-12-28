@@ -178,11 +178,14 @@ function zeichne() {
   zeige($('.eh-inhalt', el), html`<div class="eh-name">${g.length > 1 ? html`<p class="eh-super">Supersatz mit ${g.filter(i => i !== t.ort).map(i => uebung(t.uebungen[i].uebung).name).join(', ')}</p>` : ''}<h2>${u.name}</h2><p class="unter">${x.saetze.filter(y => y.art !== 'w').length} × ${zielText(u, x.wdh)}${u.einseitig ? ' je Seite' : ''}</p>
       ${feld && h ? html`<p class="eh-rat feld"><b>${h.name}</b> ${h.satz}</p><p class="legende"><span class="gr">trainierst du hier</span><span class="bl">arbeitet mit</span></p>` : html`<p class="eh-rat ${x.rat.art}"><b>${x.rat.text}</b> ${x.rat.grund}</p>`}</div>
     <div class="saetze">${x.saetze.map((y, i) => { const w = y.art === 'w', nrt = w ? 'W' : ++nr, l = w ? null : x.letzte[nr - 1]; return html`<button class="satz ${y.fertig ? 'fertig' : i === n ? 'dran' : ''} ${w ? 'warm' : ''}" data-akt="ehSatz" data-i="${i}"><span class="nr">${nrt}</span><span class="wert ziffern">${satzText(u, y)}</span><small class="ziffern">${y.fertig ? { l: 'leicht', p: 'passt', h: 'hart' }[y.g] ?? '' : w ? 'Aufwärmen' : l ? `zuletzt ${satzText(u, l)}` : ''}</small><span class="kreis">${ICON.haken}</span></button>`; })}
-      <button class="satz neu" data-akt="ehSatzDazu">${ICON.plus}<span>Satz dazu</span></button></div>
+      <button class="satz neu" data-akt="ehSatzDazu">${ICON.plus}<span>${istLauf(u) ? 'Runde' : 'Satz'} dazu</span></button></div>
     ${x.notiz ? html`<p class="hinweis">Notiz: ${x.notiz}</p>` : ''}`);
   const stelle = t.ort + '/' + n;
-  if (stelle !== zeichne.stelle) { zeichne.stelle = stelle; requestAnimationFrame(() => { const f = $('.eh-inhalt', el), d = $('.satz.dran', el); if (d && n > 0) f.scrollTo({ top: Math.max(0, d.offsetTop - f.offsetTop - (f.clientHeight - d.offsetHeight) / 2), behavior: 'smooth' }); }); }
-  if (t.uhr) zeichneUhr(); else if (t.pause) zeichnePause(alles); else if (alles || !s) zeige($('.eh-fuss', el), html`<div class="eh-ende"><button class="knopf zweit" data-akt="ehSatzDazu">Noch ein Satz</button>${alles ? html`<button class="knopf gruen" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf gruen" data-akt="ehNaechste">Nächste Übung</button>`}</div>`);
+  if (stelle !== zeichne.stelle) { zeichne.stelle = stelle; requestAnimationFrame(() => { const f = $('.eh-inhalt', el), d = $('.satz.dran', el); if (!d || n < 1) return;
+    // Den Namen ganz zeigen oder ganz wegschieben, nie halb abschneiden
+    const da = d.offsetTop - f.offsetTop, name = d.parentElement.offsetTop - f.offsetTop, z = Math.max(0, da - (f.clientHeight - d.offsetHeight) / 2);
+    f.scrollTo({ top: z >= name ? z : da + d.offsetHeight + 8 <= f.clientHeight ? 0 : name, behavior: 'smooth' }); }); }
+  if (t.uhr) zeichneUhr(); else if (t.pause) zeichnePause(alles); else if (alles || !s) zeige($('.eh-fuss', el), html`<div class="eh-ende"><button class="knopf zweit" data-akt="ehSatzDazu">${istLauf(u) ? 'Noch eine Runde' : 'Noch ein Satz'}</button>${alles ? html`<button class="knopf gruen" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf gruen" data-akt="ehNaechste">Nächste Übung</button>`}</div>`);
   else zeichneSatz(x, u, s, n);
   tick();
 }
@@ -192,7 +195,7 @@ function uhrStand() {
   const i = t.uebungen.findIndex(y => y.id === t.uhr?.id), x = t.uebungen[i];
   if (!x) return null;
   const u = uebung(x.uebung), l = abschnitte(u, x.saetze.map(s => s.wdh), x.pause, { ab: t.uhr.ab }), sek = t.uhr.halt ?? (Date.now() - t.uhr.start) / 1000;
-  return { ort: i, x, u, l, sek, ...stelle(l, sek) };
+  return { ...stelle(l, sek), ort: i, x, u, l, sek };
 }
 function uhrStart() { const x = da(); t.pause = null; t.uhr = { id: x.id, start: Date.now(), halt: null, ab: Math.max(0, offenIn(x)), i: 0 }; ton('an'); clearTimeout(ruhe); sicht?.laufe(false); wachBleiben(); sichere(); zeichne(); }
 function uhrSpring(sek) { const h = t.uhr; if (h.halt != null) h.halt = sek; else h.start = Date.now() - sek * 1000; uhrTick(); if (t?.uhr) zeichne(); }
@@ -219,7 +222,7 @@ function zeichneUhr() {
   const st = uhrStand(); if (!st || st.vorbei) return;
   const a = st.l[st.i], n = st.l[st.i + 1], runden = st.x.saetze.length, um = 2 * Math.PI * 52, halt = t.uhr.halt != null, ganz = laenge(st.l) - st.sek;
   zeige($('.eh-fuss', el), html`<div class="laufuhr ${a.art} ${halt ? 'halt' : ''}"><span class="ring uhrring"><svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="52" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/><circle cx="58" cy="58" r="52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" transform="rotate(-90 58 58)" style="stroke-dasharray:${um * klemme(st.rest / a.s, 0, 1)} ${um}"/></svg><span class="ringtext"><b class="uhrzahl ziffern">${uhrText(Math.ceil(st.rest))}</b></span></span>
-      <span class="uhrtext" aria-live="polite"><b>${halt ? 'Angehalten' : ART[a.art]}</b><span>${a.art === 'bereit' ? 'Lauf dich ein paar Schritte ein' : runden > 1 ? `${st.u.takt ? 'Block' : 'Runde'} ${a.runde + 1} von ${runden}${a.nr ? ` · ${a.nr}/${a.von}` : ''}` : 'So, dass du noch reden kannst'}</span><small>${n ? `Danach ${ART[n.art].toLowerCase()}, ${dauerS(n.s)}` : 'Danach bist du fertig'}<br>Noch etwa ${Math.max(1, Math.round(ganz / 60))} Min</small></span></div>
+      <span class="uhrtext" aria-live="polite"><b>${halt ? 'Angehalten' : ART[a.art]}</b><span>${a.art === 'bereit' ? 'Ein paar lockere Schritte' : runden > 1 ? `${st.u.takt ? 'Block' : 'Runde'} ${a.runde + 1} von ${runden}${a.nr ? ` · ${a.nr}/${a.von}` : ''}` : 'So, dass du noch reden kannst'}</span><small>${n ? `Danach ${{ schnell: 'schnell', locker: 'locker' }[n.art] ?? ART[n.art]}, ${dauerS(n.s)}` : 'Danach bist du fertig'}<br>Noch etwa ${Math.max(1, Math.round(ganz / 60))} Min</small></span></div>
     <div class="uhrknoepfe ${['pause', 'bereit'].includes(a.art) ? 'drei' : ''}"><button class="knopf zweit" data-akt="ehUhrEnde">Beenden</button><button class="knopf ${halt ? 'gruen' : 'zweit'}" data-akt="ehUhrHalt">${halt ? ICON.spielen : ICON.halt}${halt ? 'Weiter' : 'Anhalten'}</button>${['pause', 'bereit'].includes(a.art) ? html`<button class="knopf zweit" data-akt="ehUhrVor">Direkt los</button>` : ''}</div>`);
 }
 function zeichneLauf(x, u, s) {
@@ -241,7 +244,7 @@ function zeichnePause(alles) {
     ${p.fertig ? '' : html`<div class="pausenzeile"><span class="ring pausenring"><svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="52" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/><circle cx="58" cy="58" r="52" fill="none" stroke="var(--gruen)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 58 58)"/></svg><span class="ringtext"><b class="pausenzahl ziffern">${uhrText(rest)}</b><small>Pause</small></span></span>
       <span class="danach"><small>Danach</small><b>${y === x ? '' : u.name + ' '}${k >= 0 ? satzText(u, y.saetze[k]) : ''}</b>${t.hinweis ? html`<em>${t.hinweis}</em>` : ''}</span>
       <button class="pill glas" data-akt="ehPlus30">+30 s</button></div>`}
-    ${alles ? html`<button class="knopf gruen riesig" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf ${p.fertig ? 'gruen' : 'zweit'} riesig" data-akt="ehPauseWeg">${p.fertig ? (k < 0 ? 'Weiter' : y === x ? `Weiter mit ${istLauf(u) ? 'Runde' : 'Satz'} ${y.saetze.slice(0, k + 1).filter(z => z.art !== 'w').length}` : 'Weiter: ' + u.name) : 'Pause überspringen'}</button>`}`);
+    ${alles ? html`<button class="knopf gruen riesig" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf ${p.fertig ? 'gruen' : 'zweit'} riesig" data-akt="ehPauseWeg">${p.fertig ? (k < 0 ? 'Weiter' : y === x ? `Weiter mit ${istLauf(u) ? 'Runde' : 'Satz'} ${y.saetze.slice(0, k + 1).filter(z => z.art !== 'w').length}` : 'Weiter: ' + u.name) : 'Pause überspringen'}</button>${p.fertig && k >= 0 && istLauf(uebung(x?.uebung ?? y.uebung)) ? html`<button class="textknopf mitte" data-akt="ehFertig">Für heute reicht’s</button>` : ''}`}`);
 }
 function zeichneAuf() {
   const alle = t.auf.every(a => a.fertig);

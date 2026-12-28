@@ -59,6 +59,9 @@ Alle Felder sind freiwillig, nur nehmen, was gebraucht wird. Das Beispiel zeigt 
 ```
 - `einheiten` ersetzt den **ganzen** Plan. Übungen mit demselben Buchstaben bei `super` stehen direkt hintereinander und bilden einen Supersatz.
 - `wdh` ist `[von, bis]`, bei Übungen auf Zeit in Sekunden. `pause` in Sekunden.
+- **Ausdauer:** `intervalle_4x4`, `intervalle_15_15`, `sprints` und `laufen` sind Übungen auf Zeit (Sekunden pro Runde). Eine Einheit nur aus Läufen zählt als Ausdauer, die App legt sie um Hockey herum oder hängt sie an eine Krafteinheit.
+- **Prioritäten:** Solange keine gespeichert sind, gilt Ausdauer, Sprungkraft, Aussehen. Hockey ist immer der Rahmen.
+- **Belege:** Vorschläge kurz begründen, in `quellen` ([{ titel, link }], höchstens 3) die Studien nennen, die du wirklich gelesen hast. Titel kurz („Helgerud 2007“). Nichts erfinden.
 - Änderungen (`plan` und `aenderung`):
 
 | op | Felder | macht |
@@ -69,6 +72,8 @@ Alle Felder sind freiwillig, nur nehmen, was gebraucht wird. Das Beispiel zeigt 
 | `saetze` | einheit, uebung, saetze?, wdh?, pause? | Umfang ändern |
 | `entlastung` | woche (Datum) | leichte Woche |
 | `proWoche` | wert | Krafttage pro Woche |
+| `ausdauer` | wert 0 bis 3 | Läufe pro Woche fest einstellen |
+| `einheit` | neu: { id, name, uebungen } | neue Einheit, zum Beispiel ein Lauf |
 | `tag` | datum, einheit oder `"frei"` | einen Tag festlegen |
 
 ## 5. Datenschutz, gilt immer

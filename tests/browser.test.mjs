@@ -17,6 +17,8 @@ const text = (s, sel) => s.evaluate(x => [...document.querySelectorAll(x)].filte
 const setze = (s, sel, v) => s.evaluate(([q, v]) => { const e = [...document.querySelectorAll(q)].at(-1); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, v]);
 const daten = (s, n) => s.evaluate(n => JSON.parse(localStorage.getItem('gym.daten.' + n)), n);
 const auf = async (g = IPHONE, mehr = {}) => { const a = alles(), s = await seite(b, web.url, { ...g, zeit: ZEIT, blur: false, ...a, ...mehr, geraet: { ...a.geraet, kein3d: true, ...mehr.geraet } }); await w(s, 400); return s; };
+/** Heute steht Push fest im Plan, egal welcher Tag es ist. */
+const push = (t = TAG) => { const a = alles(); a.daten.plan.tage = [{ id: t, einheit: 'push' }]; return { daten: a.daten }; };
 const zu = async s => { assert.deepEqual(s.fehler, []); await s.context().close(); };
 const bis = async (s, f, was) => { for (let i = 0; i < 60; i++) { if (await f()) return; await w(s, 700, 80); } assert.fail('kam nicht: ' + was); };
 const par = { concurrency: 3 };
@@ -68,7 +70,7 @@ gruppe('Feinschliff', async t => {
 
 gruppe('Training', async t => {
   t.test('ganzer Ablauf: Aufwärmen, Sätze, leicht/hart, Timer, Neuladen, Abschluss', async () => {
-    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '.aufzl .auftext', 100); await k(s, '[data-akt=ehAufEnde]');
+    const s = await auf(IPHONE, push()); await k(s, '[data-akt=los]'); await k(s, '.aufzl .auftext', 100); await k(s, '[data-akt=ehAufEnde]');
     while (/Aufwärmsatz/.test(await text(s, '.eh-fuss'))) { await k(s, '[data-akt=ehSatzFertig]', 50); await k(s, '[data-akt=ehPauseWeg]', 50); }
     await k(s, '[data-feld=kg][data-akt=ehPlus]', 50); await k(s, '[data-feld=wdh][data-akt=ehMinus]', 50);
     const l0 = JSON.parse(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft'))), n0 = l0.uebungen[0].saetze.filter(x => !x.art);
@@ -87,16 +89,38 @@ gruppe('Training', async t => {
     await k(s, '.blatt [data-zu]'); assert.match(await text(s, '#h-held'), /geschafft/i); await zu(s);
   });
   t.test('Supersatz wechselt ab, Pause erst nach der Runde', async () => {
-    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '.eh-balken [data-i="2"]'); assert.match(await text(s, '.eh-super'), /Seitheben/);
+    const s = await auf(IPHONE, push()); await k(s, '[data-akt=los]'); await k(s, '.eh-balken [data-i="2"]'); assert.match(await text(s, '.eh-super'), /Seitheben/);
     await k(s, '[data-akt=ehSatzFertig]', 100); assert.match(await text(s, '.eh-name h2'), /Seitheben/); assert.equal(await s.locator('.pausenzahl').count(), 0);
     await k(s, '[data-akt=ehSatzFertig]', 100); assert.match(await text(s, '.eh-name h2'), /Fliegende/); assert.ok(await s.isVisible('.pausenzahl')); await zu(s);
   });
   t.test('Tauschen, Scheiben, Kürzer, Verwerfen mit Rückgängig', async () => {
-    const s = await auf(); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); await k(s, '[data-akt=ehScheiben]'); assert.ok(await s.isVisible('.hantelbild')); await k(s, '.blatt [data-zu]');
+    const s = await auf(IPHONE, push()); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); await k(s, '[data-akt=ehScheiben]'); assert.ok(await s.isVisible('.hantelbild')); await k(s, '.blatt [data-zu]');
     await k(s, '[data-akt=ehTausch]'); await s.evaluate(() => document.querySelector('.treffer [data-id]').click()); await w(s, 500); assert.ok(!/^Bankdrücken$/.test(await text(s, '.eh-name h2')));
     const menue = async t => { await k(s, '[data-akt=ehMenue]', 400); await s.evaluate(t => [...document.querySelectorAll('.menue button')].find(x => x.textContent === t).click(), t); await w(s, 500); };
     await menue('Kürzer (30 Min)'); const l = JSON.parse(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft'))); assert.ok(l.uebungen.length < 6);
     await menue('Verwerfen'); assert.equal(await s.evaluate(() => localStorage.getItem('gym.geraet.laeuft')), null); await k(s, '#meldung button'); assert.ok(await s.isVisible('.eh')); await zu(s);
+  });
+});
+
+gruppe('Ausdauer', async t => {
+  const lauf = (einheit = 'intervalle') => { const a = push(); a.daten.plan.tage[0].einheit = einheit; return a; }, start = async (g, e) => { const s = await auf(g, lauf(e)); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); return s; };
+  t.test('Intervall-Uhr: läuft durch, übersteht Neuladen und Hintergrund, hakt ab', async () => {
+    const s = await start(IPHONE); assert.match(await text(s, '.eh-fuss'), /Intervall-Uhr starten/); await k(s, '[data-akt=ehUhr]', 100); assert.match(await text(s, '.uhrtext'), /Gleich los.*Danach schnell/);
+    await k(s, '[data-akt=ehUhrVor]', 300); assert.match(await text(s, '.uhrtext'), /Schnell/); await w(s, 60e3); assert.match(await text(s, '.uhrzahl'), /^(2:59|3:00)$/);
+    await k(s, '[data-akt=ehUhrHalt]', 100); const z = await text(s, '.uhrzahl'); await w(s, 30e3); assert.equal(await text(s, '.uhrzahl'), z, 'angehalten bleibt angehalten'); await k(s, '[data-akt=ehUhrHalt]', 100);
+    await s.reload(); await w(s, 600, 200); assert.match(await text(s, '.uhrtext'), /Runde 1 von 4/); await w(s, 185e3); assert.match(await text(s, '.uhrtext'), /Pause/);
+    // Lange im Hintergrund: beim Zurückkommen stimmt alles
+    await s.clock.fastForward(300e3); await w(s, 600); assert.match(await text(s, '.uhrtext'), /Runde [23] von 4/); await s.clock.fastForward(1500e3); await w(s, 700); assert.match(await text(s, '.eh-fuss'), /Wie war der Lauf/);
+    await k(s, '.wie [data-g=p]', 100); await k(s, '[data-akt=ehFertig]', 700); assert.match(await text(s, '.blatt.ergebnis'), /Min gelaufen/);
+    const e = (await daten(s, 'training')).einheiten.at(-1); assert.deepEqual(e.uebungen[0].saetze.map(x => [x.wdh, x.g]), Array(4).fill([240, 'p'])); await zu(s);
+  });
+  t.test('Dauerlauf beenden zählt die gelaufene Zeit, Karte im Fortschritt', async () => {
+    const s = await start(IPHONE, 'dauerlauf'); await k(s, '[data-akt=ehUhr]', 100); await k(s, '[data-akt=ehUhrVor]', 100); await w(s, 600e3); await k(s, '[data-akt=ehUhrEnde]', 300); await k(s, '[data-akt=ehFertig]', 700);
+    assert.ok(Math.abs((await daten(s, 'training')).einheiten.at(-1).uebungen[0].saetze[0].wdh - 600) < 5); await k(s, '.blatt [data-zu]'); await k(s, '#leiste [data-wert=fortschritt]'); assert.match(await text(s, '#fortschritt'), /Diese Woche 10 Min gelaufen/); await zu(s);
+  });
+  t.test('Quellen und Position', async () => {
+    const s = await auf(); await k(s, '#leiste [data-wert=plan]'); await k(s, '.belege [data-id=engel18]'); assert.match(await text(s, '.blatt'), /577 Sportler/); assert.match(await s.getAttribute('.blatt a.knopf', 'href'), /^https:\/\/pmc/); await k(s, '.blatt [data-zu]');
+    await k(s, '[data-akt=position]'); await k(s, '[data-pos=sturm]'); assert.equal((await daten(s, 'plan')).regeln.position, 'sturm'); await k(s, '.blatt [data-zu]'); assert.match(await text(s, '.posknopf'), /Sturm/); await zu(s);
   });
 });
 
@@ -112,8 +136,8 @@ gruppe('Eintragen und Planen', async t => {
     const s = await auf(); await k(s, '#leiste [data-wert=plan]'); const beine = () => s.evaluate(() => [...document.querySelectorAll('.tagliste')][0].innerText);
     assert.match(await beine(), /Mi\s+10\.\s+Beine/); await k(s, '[data-akt=spielNeu]'); await setze(s, '.blatt [name=datum]', plus(TAG, 3)); await k(s, '[data-fertig]');
     assert.ok(!/Mi\s+10\.\s+Beine/.test(await beine()), 'keine schweren Beine am Tag vor dem Spiel');
-    await k(s, '[data-akt=einheitBearbeiten]'); await k(s, '.bauf'); await k(s, '[data-k=saetze][data-r="1"]'); const p = await daten(s, 'plan'); assert.equal(p.beispiel, false); assert.equal(p.einheiten.at(-1).uebungen.at(-1).saetze, 4);
-    await k(s, '.bmehr [data-weg]'); assert.equal((await daten(s, 'plan')).einheiten.at(-1).uebungen.length, 5); await k(s, '#meldung button'); assert.equal((await daten(s, 'plan')).einheiten.at(-1).uebungen.length, 6); await k(s, '.blatt [data-zu]');
+    await k(s, '[data-akt=einheitBearbeiten][data-id=beine]'); await k(s, '.bauf'); await k(s, '[data-k=saetze][data-r="1"]'); const p = await daten(s, 'plan'); assert.equal(p.beispiel, false); assert.equal(p.einheiten[1].uebungen.at(-1).saetze, 4);
+    await k(s, '.bmehr [data-weg]'); assert.equal((await daten(s, 'plan')).einheiten[1].uebungen.length, 5); await k(s, '#meldung button'); assert.equal((await daten(s, 'plan')).einheiten[1].uebungen.length, 6); await k(s, '.blatt [data-zu]');
     await s.locator('.prios').scrollIntoViewIfNeeded(); const g = await s.locator('.priozl .griff').first().boundingBox(); await s.mouse.move(g.x + 20, g.y + 20); await s.mouse.down(); await s.mouse.move(g.x + 20, g.y + 60, { steps: 3 }); await s.mouse.move(g.x + 20, g.y + 90, { steps: 3 }); await s.mouse.up(); await w(s, 400);
     assert.deepEqual((await daten(s, 'ziele')).prioritaeten.map(x => x.id), ['p2', 'p1', 'p3']); await zu(s);
   });
@@ -184,7 +208,7 @@ gruppe('Gerät', async t => {
     await k(s, '[data-akt=sagsEinfach]'); await s.evaluate(h => tastatur(h), H); await w(s, 600, 700); const r = await s.evaluate(() => { const x = document.querySelector('.blatt').getBoundingClientRect(); return [x.top, x.bottom]; }); assert.ok(r[1] <= grenze + 1 && r[0] >= 0, `Fenster ${r}`); await zu(s);
   });
   t.test('3D: Figur bewegt sich, gebremst bleibt das Tippen flott', async () => {
-    const a = alles(), s = await seite(b, web.url, { ...IPHONE, blur: false, ...a, geraet: { ...a.geraet } }); await s.waitForTimeout(1200);
+    const a = { ...alles(), ...push(new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' })) }; a.daten.training.einheiten = []; const s = await seite(b, web.url, { ...IPHONE, blur: false, ...a, geraet: { ...a.geraet } }); await s.waitForTimeout(1200);
     await s.evaluate(() => document.querySelector('[data-akt=los]').click()); await s.waitForTimeout(500); await s.evaluate(() => document.querySelector('[data-akt=ehAufEnde]').click()); await s.waitForSelector('.eh-buehne.drei', { timeout: 20e3 });
     await s.evaluate(() => { document.querySelector('.eh-3d').click(); }); const cdp = await s.context().newCDPSession(s); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const ms = await s.evaluate(async () => { const l = []; for (let i = 0; i < 8; i++) { const b = document.querySelector('[data-akt=ehSatzFertig],[data-akt=ehPauseWeg]'), t = performance.now(); b.click(); document.body.offsetHeight; l.push(performance.now() - t); await new Promise(r => setTimeout(r, 60)); } return l.sort((x, y) => x - y)[4]; });

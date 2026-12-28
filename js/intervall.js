@@ -27,4 +27,4 @@ export function stelle(l, sek) {
 }
 /** Sekunden bis zum Beginn von Abschnitt i, zum Vorspringen. */
 export const beginn = (l, i) => laenge(l.slice(0, i));
-export const ART = { bereit: 'Gleich geht’s los', schnell: 'Schnell', locker: 'Locker', pause: 'Pause' };
+export const ART = { bereit: 'Gleich los', schnell: 'Schnell', locker: 'Locker', pause: 'Pause' };

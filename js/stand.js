@@ -4,7 +4,7 @@ import { dash } from './sync.js';
 import { sportAm, wochenplan, BEISPIELPLAN } from './planer.js';
 import { verlauf, naechstes, serie as rechneSerie, dauer, laufMinuten } from './logik.js';
 import { bild as profilBild } from './profil.js';
-import { uebung, setzeEigene } from './uebungen.js';
+import { uebung, setzeEigene, istAusdauer } from './uebungen.js';
 import { lage as rechneLage } from './athlytic.js';
 import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang } from './ratgeber.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
@@ -43,7 +43,7 @@ export const training = () => hole('training');
 export const einheiten = () => training().einheiten;
 export const sport = t => einmal('sport' + t, () => sportAm(t, { spiele: plan().spiele, dash: dash(), sport: training().sport }));
 export const woche = (t = heute()) => einmal('woche' + montag(t), () => {
-  const w = montag(t), jetzt = montag(heute()), letzte = w > jetzt ? woche(plusTage(w, -7)).filter(x => x.einheit).at(-1)?.einheit.id : undefined;
+  const w = montag(t), jetzt = montag(heute()), letzte = w > jetzt ? woche(plusTage(w, -7)).filter(x => x.einheit && !istAusdauer(x.einheit)).at(-1)?.einheit.id : undefined;
   return wochenplan({ tag: t, heute: heute(), einheiten: plan().einheiten, tage: plan().tage, getan: einheiten(), sport, proWoche: plan().regeln?.proWoche, letzte, ausdauer: { fest: plan().regeln?.ausdauer ?? null, wichtig: rang(prioritaeten(), 'ausdauer') < 9, viel: w === jetzt && (lage()?.verhaeltnis ?? 0) >= 1.4 } });
 });
 export const tagPlan = (t = heute()) => woche(t).find(x => x.datum === t);

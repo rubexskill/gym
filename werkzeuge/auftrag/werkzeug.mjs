@@ -12,9 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { leiteGym, istHuelle, verschluessle, entschluessle, aussen } from '../../js/krypto.js';
-import { setzeUebungen, setzeEigene, uebung, gibtEs, MUSKELN } from '../../js/uebungen.js';
+import { setzeUebungen, setzeEigene, uebung, gibtEs, istAusdauer, MUSKELN } from '../../js/uebungen.js';
 import { BEISPIELPLAN, sportAm, wochenplan, tagName } from '../../js/planer.js';
-import { wendeAn, arbeitenAn, entlastungFaellig } from '../../js/ratgeber.js';
+import { wendeAn, arbeitenAn, entlastungFaellig, PRIORITAETEN, rang } from '../../js/ratgeber.js';
 import { balance, verlauf, trend, stillstand, satzText, zielText } from '../../js/logik.js';
 import { lage } from '../../js/athlytic.js';
 import { messungen, prognose } from '../../js/zielrechnung.js';
@@ -69,15 +69,16 @@ async function lies() {
     z('\n## Neue Nachrichten (beantworten, „auf“ = id)'); offen.forEach(n => z('- id ', n.id, ' (', (n.zeit ?? '').slice(0, 16), '): ', n.text)); if (!offen.length) z('keine');
   }
   if (inbox) { const neu = inbox.eintraege.filter(x => x.status === 'neu'); z('\n## Neu in der Inbox (aus „Sag’s einfach“)'); neu.forEach(x => z('- id ', x.id, x.ziel ? ` (gehört zu Ziel ${x.ziel})` : '', ' (', (x.erstellt ?? '').slice(0, 16), '): ', x.text)); if (!neu.length) z('nichts'); }
-  z('\n## Prioritäten: ', ziele.prioritaeten.map((p, i) => `${i + 1}. ${p.name}`).join(', ') || 'keine gesetzt');
+  const prio = ziele.prioritaeten.length ? ziele.prioritaeten : PRIORITAETEN;
+  z('\n## Prioritäten: ', prio.map((p, i) => `${i + 1}. ${p.name}`).join(', '), ziele.prioritaeten.length ? '' : ' (Vorgabe)');
   z('\n## Ziele');
   for (const x of ziele.ziele) { const m = messungen(x, { tests: training?.tests ?? [], einheiten: e }), p = training && prognose(x, m, HEUTE); z('- id ', x.id, ': ', x.titel, ', Start ', x.start ?? '?', ', Ziel ', x.ziel ?? '?', ' ', x.einheit ?? '', ' bis ', x.bis ?? '?', p ? `, jetzt ${p.jetzt}, Prognose ${p.amEnde}` : '', ', Plan von ', x.plan?.von ?? (x.plan ? 'claude' : 'niemand'), x.plan?.phasen ? ': ' + x.plan.phasen.map(f => `${f.name} (${f.wochen} Wo)`).join(' → ') : ''); }
   if (!ziele.ziele.length) z('keine');
-  z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.length, '× Kraft pro Woche');
+  z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.filter(x => !istAusdauer(x)).length, '× Kraft pro Woche, Läufe: ', plan.regeln?.ausdauer ?? 'automatisch', ', Position im Hockey: ', plan.regeln?.position ?? 'nicht gesetzt');
   for (const x of plan.einheiten) z('- ', x.id, ' „', x.name, '“: ', x.uebungen.map(y => `${y.uebung} ${y.saetze}×${zielText(uebung(y.uebung), y.wdh)}${y.super ? ' (Supersatz)' : ''}`).join(', '));
   if (plan.entlastungen?.length) z('Leichte Wochen ab: ', plan.entlastungen.map(x => x.id).slice(-4).join(', '));
   z('\n## Nächste 10 Tage');
-  const w = Object.fromEntries([0, 7].flatMap(i => wochenplan({ tag: plusTage(HEUTE, i), heute: HEUTE, einheiten: plan.einheiten, tage: plan.tage, getan: e, sport, proWoche: plan.regeln?.proWoche })).map(x => [x.datum, x]));
+  const w = Object.fromEntries([0, 7].flatMap(i => wochenplan({ tag: plusTage(HEUTE, i), heute: HEUTE, einheiten: plan.einheiten, tage: plan.tage, getan: e, sport, proWoche: plan.regeln?.proWoche, ausdauer: { fest: plan.regeln?.ausdauer ?? null, wichtig: rang(prio, 'ausdauer') < 9 } })).map(x => [x.datum, x]));
   for (let i = 0; i < 10; i++) { const t = plusTage(HEUTE, i), x = w[t], s = sport(t); z(t, ' ', tagName(t, '').slice(0, 2), ': ', [...s.map(y => (y.spiel ? 'SPIEL ' : '') + y.art), x?.einheit?.name].filter(Boolean).join(' + ') || 'frei'); }
   if (training) {
     z('\n## Training, letzte 4 Wochen');
@@ -109,16 +110,18 @@ export function pruefeAntwort(a, { plan, ziele, trainer, inbox }) {
   if ((a.antworten?.length || a.inbox?.length) && !process.env.GYM_PASSWORT) f.push('GYM_PASSWORT fehlt: Antworten können nicht verschlüsselt werden.');
   const einheiten = new Set((a.einheiten ?? plan.einheiten).map(e => e.id)), ue = (id, wo) => { if (!gibtEs(id)) f.push(`${wo}: Übung „${id}“ gibt es nicht`); };
   const ops = (l, wo) => { for (const o of [l].flat().filter(Boolean)) {
-    if (!['dazu', 'weg', 'tausch', 'saetze', 'entlastung', 'proWoche', 'tag'].includes(o.op)) f.push(`${wo}: op „${o.op}“ gibt es nicht`);
+    if (!['dazu', 'weg', 'tausch', 'saetze', 'entlastung', 'proWoche', 'ausdauer', 'einheit', 'tag'].includes(o.op)) f.push(`${wo}: op „${o.op}“ gibt es nicht`);
     if (['dazu', 'weg', 'saetze'].includes(o.op)) { ue(o.uebung, wo); if (!einheiten.has(o.einheit)) f.push(`${wo}: Einheit „${o.einheit}“ gibt es nicht`); }
     if (o.op === 'tausch') { ue(o.von, wo); ue(o.zu, wo); }
     if (o.op === 'tag' && (!istTag(o.datum) || (o.einheit !== 'frei' && !einheiten.has(o.einheit)))) f.push(`${wo}: tag braucht datum und einheit`);
+    if (o.op === 'ausdauer' && !(Number.isInteger(o.wert) && o.wert >= 0 && o.wert <= 3)) f.push(`${wo}: ausdauer braucht wert 0 bis 3`);
+    if (o.op === 'einheit') { const n = o.neu; if (!n?.id || !n.name || !n.uebungen?.length) f.push(`${wo}: einheit braucht neu mit id, name und uebungen`); else { if (einheiten.has(n.id)) f.push(`${wo}: Einheit „${n.id}“ gibt es schon`); for (const u of n.uebungen) { ue(u.uebung, wo); if (!(u.saetze >= 1 && u.saetze <= 8) || !(Array.isArray(u.wdh) && u.wdh.length === 2)) f.push(`${wo}: ${u.uebung} braucht saetze und wdh [min, max]`); } einheiten.add(n.id); } }
     if (o.op === 'entlastung' && !istTag(o.woche)) f.push(`${wo}: entlastung braucht woche (Datum)`);
     if (o.wdh && !(Array.isArray(o.wdh) && o.wdh.length === 2 && o.wdh[0] <= o.wdh[1])) f.push(`${wo}: wdh ist [min, max]`);
     if (o.saetze && !(o.saetze >= 1 && o.saetze <= 8)) f.push(`${wo}: saetze zwischen 1 und 8`);
   } };
   if ((a.vorschlaege ?? []).length > 3) f.push('vorschlaege: höchstens 3 auf einmal');
-  for (const v of a.vorschlaege ?? []) { text(v.titel, 'vorschlaege.titel', 50); text(v.text, 'vorschlaege.text', 220); ops(v.aenderung, 'vorschlaege'); offen(v, 'vorschlaege'); }
+  for (const v of a.vorschlaege ?? []) { text(v.titel, 'vorschlaege.titel', 50); text(v.text, 'vorschlaege.text', 220); ops(v.aenderung, 'vorschlaege'); if (v.quellen && !(Array.isArray(v.quellen) && v.quellen.length <= 3 && v.quellen.every(q => q.titel && /^https:\/\//.test(q.link ?? '')))) f.push('vorschlaege.quellen: höchstens 3, je titel und https-link'); offen(v, 'vorschlaege'); }
   if (a.tipp) { text(a.tipp.text, 'tipp.text', 220); offen(a.tipp, 'tipp'); }
   for (const z of a.ziele ?? []) { if (!ziele.ziele.some(x => x.id === z.id)) f.push(`ziele: ${z.id} gibt es nicht`); if (!z.plan?.phasen?.length) f.push('ziele: plan.phasen fehlt'); for (const p of z.plan?.phasen ?? []) { text(p.name, 'ziele.phasen.name', 30); text(p.text, 'ziele.phasen.text', 260); if (!(p.wochen >= 1 && p.wochen <= 16)) f.push('ziele.phasen.wochen: 1 bis 16'); (p.uebungen ?? []).forEach(u => ue(u, 'ziele.phasen')); } for (const q of z.plan?.quellen ?? []) if (!/^https:\/\//.test(q.link ?? '') || !q.titel) f.push('ziele.quellen: titel und link (https) nötig'); offen(z, 'ziele'); }
   ops(a.plan, 'plan');

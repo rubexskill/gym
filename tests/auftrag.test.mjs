@@ -67,3 +67,8 @@ test('schreiben: Falsches und Gesundheitsangaben werden abgelehnt', async () => 
   nein({ antworten: [{ auf: 'n99', text: 'hm' }] }, /n99/);
   assert.match(lauf(z, 'probe', { antworten: [{ auf: 'n3', text: 'Wenn dein Knie zwickt, mach Pause.' }] }).text, /in Ordnung/);
 });
+test('prüfen: neue Einheit, Ausdauer und Quellen', async () => {
+  const { pruefeAntwort } = await import('../werkzeuge/auftrag/werkzeug.mjs'), { LAUFEINHEITEN } = await import('../js/planer.js'), d = { plan: { einheiten: [{ id: 'beine', uebungen: [] }] }, ziele: { ziele: [] } }, v = (aenderung, mehr) => pruefeAntwort({ vorschlaege: [{ titel: 'T', text: 'Text', aenderung, ...mehr }] }, d);
+  assert.deepEqual(v([{ op: 'einheit', neu: LAUFEINHEITEN[0] }, { op: 'ausdauer', wert: 2 }], { quellen: [{ titel: 'Engel 2018', link: 'https://example.org' }] }), []);
+  assert.equal(v([{ op: 'ausdauer', wert: 9 }]).length, 1); assert.equal(v([{ op: 'einheit', neu: { id: 'beine', name: 'x', uebungen: [{ uebung: 'laufen', saetze: 1, wdh: [1, 2] }] } }]).length, 1); assert.equal(v([], { quellen: [{ titel: 'x', link: 'javascript:1' }] }).length, 1);
+});
