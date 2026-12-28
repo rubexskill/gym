@@ -45,7 +45,7 @@ function ausdauerKarte() {
   return html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Ausdauer</h2><small class="neben">Minuten pro Woche</small></div>
     <div class="laufbalken" role="img" aria-label="${l.map(x => `Woche ab ${kurzesDatum(x.w)}: Laufen ${min(x.lauf)}, Hockey ${min(x.sport)}`).join('; ')}">${l.map((x, i) => html`<div class="${i === l.length - 1 ? 'jetzt' : ''}"><b class="ziffern">${x.lauf + x.sport ? Math.round(x.lauf + x.sport) : ''}</b><span><i class="lf" style="height:${x.lauf / max * 100}%"></i><i class="sp" style="height:${x.sport / max * 100}%"></i></span><small>${Number(x.w.slice(8))}.${Number(x.w.slice(5, 7))}.</small></div>`)}</div>
     <p class="legende"><span class="gr">Laufen</span><span class="bl">Hockey und Spiele</span></p>
-    <p class="hinweis">Diese Woche ${min(j.lauf)} gelaufen${j.hart ? `, davon ${min(j.hart)} hart` : ''}, dazu ${min(j.sport)} Hockey.</p></section>`;
+    <p class="hinweis">${j.lauf || j.sport ? `Diese Woche: ${[j.lauf && `${min(j.lauf)} gelaufen${j.hart ? ` (${min(j.hart)} hart)` : ''}`, j.sport && `${min(j.sport)} Hockey`].filter(Boolean).join(', ')}.` : 'Diese Woche noch nichts gelaufen.'}</p></section>`;
 }
 /** „Dein Profil“: Position, Stärken, Schwächen, Gefühl. Verglichen wird nur mit dir selbst. */
 function profilKarte() {
@@ -65,11 +65,11 @@ function kalender() {
 }
 
 // ── Ziele ─────────────────────────────────────────────────
-const wert = (z, w) => (w == null ? '–' : `${kg(w)} ${z.einheit ?? ''}`.trim());
+const wert = (z, w) => (w == null ? '–' : `${z.einheit === 'm' && w >= 100 ? Math.round(w / 10) * 10 : kg(w)} ${z.einheit ?? ''}`.trim());
 function zielKarte(z) {
   const a = ZIELARTEN[z.art] ?? ZIELARTEN.frei, m = messe(z), p = prognose(z, m, S.heute()), jetzt = m.length ? (z.ziel != null && z.start != null && z.ziel < z.start ? Math.min(...m.map(x => x.wert)) : Math.max(...m.map(x => x.wert))) : z.start, an = anteil(z, jetzt), ph = phaseJetzt(z, S.heute());
   return html`<button class="zielkarte" data-akt="zielZeigen" data-id="${z.id}">${figur(z.uebung ?? a.bild)}<span class="zieltext"><b class="eine">${z.titel}</b><small>${ph ? `Woche ${ph.woche} · ${ph.phase.name}` : z.bis ? `bis ${kurzesDatum(z.bis)}` : ''}</small><span class="zielbalken"><i style="width:${(an ?? 0) * 100}%"></i></span><span class="zielzahlen ziffern"><b>${wert(z, jetzt)}</b><em>${z.ziel != null ? wert(z, z.ziel) : ''}</em></span></span>
-    ${p ? html`<span class="prog">Wenn du dranbleibst: <b class="ziffern">${wert(z, p.amEnde)}</b> am ${kurzesDatum(p.endeAm)}</span>` : ''}</button>`;
+    ${p ? html`<span class="prog">Wenn du dranbleibst: <b class="ziffern">${wert(z, p.amEnde)}</b> am ${kurzesDatum(p.endeAm).replace(/ /g, ' ')}</span>` : ''}</button>`;
 }
 aktionen.zielNeu = () => {
   const b = blatt({ titel: 'Neues Ziel', abbruch: true, inhalt: html`<div class="gruppe">${['ausdauer', 'sprung', 'wdh', 'kraft', 'frei'].map(k => [k, ZIELARTEN[k]]).map(([k, a]) => html`<button class="gzl bildzl" data-art="${k}"><span class="uebild">${figur(a.bild)}</span><span class="links">${a.name}<small>${{ ausdauer: '8 Wochen mit Intervallen und Tests', sprung: 'Fertiger 12-Wochen-Plan mit Tests', kraft: 'Eine Übung schwerer schaffen', wdh: 'Zum Beispiel 10 Klimmzüge', frei: 'Claude recherchiert und macht den Plan' }[k]}</small></span>${PFEIL}</button>`)}</div>` });

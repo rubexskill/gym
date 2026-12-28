@@ -11,7 +11,7 @@ export function satzText(u, s) {
   if (u.art === 'wdh') return n(s.kg) ? `${s.wdh} × mit ${kg(s.kg)} kg` : `${s.wdh} Wdh`;
   return `${kg(s.kg ?? 0)} kg × ${s.wdh}`;
 }
-export const zielText = (u, z) => (u.art === 'zeit' ? (z[0] === z[1] ? dauerS(z[0]) : z[1] < 90 ? `${z[0]}–${z[1]} s` : `${dauerS(z[0])}–${dauerS(z[1])}`) : z[0] === z[1] ? `${z[0]} Wdh` : `${z[0]}–${z[1]} Wdh`);
+export const zielText = (u, z) => (u.art === 'zeit' ? (z[0] === z[1] ? dauerS(z[0]) : z[1] < 90 ? `${z[0]}–${z[1]} s` : z[0] % 60 || z[1] % 60 ? `${dauerS(z[0])}–${dauerS(z[1])}` : `${z[0] / 60}–${z[1] / 60} Min`) : z[0] === z[1] ? `${z[0]} Wdh` : `${z[0]}–${z[1]} Wdh`);
 
 /** Geschätzte Kraft für eine Wiederholung (Epley). Über 12 Wiederholungen wird das ungenau, deshalb gedeckelt. */
 export const kraft = s => { const w = n(s.wdh) ?? 0, k = n(s.kg) ?? 0; return w < 1 ? 0 : w === 1 ? k : k * (1 + Math.min(w, 12) / 30); };

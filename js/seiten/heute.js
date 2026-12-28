@@ -43,18 +43,18 @@ function held(x) {
   el.dataset.art = getan.kraft.length ? 'getan' : e ? 'kraft' : sp ? 'sport' : 'frei';
   if (getan.kraft.length) {
     const g = getan.kraft.at(-1);
-    return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2>${g.name}</h2><p class="unter">${g.min ? `${g.min} Min · ` : ''}${g.uebungen.length} Übungen</p>
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann} geschafft</p><h2 class="${(g.name).length > 13 ? "lang" : ""}">${g.name}</h2><p class="unter">${g.min ? `${g.min} Min · ` : ''}${g.uebungen.length} Übungen</p>
       <div class="knoepfe"><button class="knopf zweit" data-akt="einheitZeigen" data-id="${g.id}">Ansehen</button></div></div>${figur(g.uebungen[0]?.uebung, 'heldbild')}`);
   }
   if (e) {
     const u = S.uebungenVon(e, x.datum), warum = grund(x, S.sport), lauf = istAusdauer(e), form = heute && !l ? tagesTipp(x) : {}, runden = u.reduce((s, y) => s + y.saetze, 0);
-    return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2>${e.name}</h2><p class="unter">${lauf ? (runden > 1 ? `${runden} Runden` : 'Am Stück') : `${u.length} Übungen`} · ca. ${dauer(u, { auf: lauf ? 8 : 6 })} Min</p>
+    return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${S.istEntlastung(x.datum) ? ' · leichte Woche' : ''}</p><h2 class="${(e.name).length > 13 ? "lang" : ""}">${e.name}</h2><p class="unter">${lauf ? (runden > 1 ? `${runden} Runden` : 'Am Stück') : `${u.length} Übungen`} · ca. ${dauer(u, { auf: lauf ? 8 : 6 })} Min</p>
       <p class="chips">${[...(lauf ? ['Ausdauer', istHart(e) ? 'Schnell' : 'Locker'] : bereiche(e.uebungen.map(y => y.uebung), e.dazu ? 2 : 3)), ...(e.dazu ? ['Ausdauer'] : [])].map(b => html`<span>${b}</span>`)}</p>
       ${warum ? html`<p class="warum">${warum}</p>` : ''}
       <div class="knoepfe">${l ? html`<button class="knopf gruen" data-akt="weiter">Weiter</button>` : html`<button class="knopf gruen" data-akt="los" data-tag="${x.datum}">${ICON.spielen}Los geht's</button>`}<button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div>
       ${form.locker || form.kuerzer ? html`<button class="textknopf sanfter" data-akt="losSanft" data-tag="${x.datum}">${form.locker ? 'Heute besser: 25 Min locker' : 'Heute besser: kürzer (30 Min)'} ${PFEIL}</button>` : ''}</div>${figur(e.bild ?? u.find(y => uebung(y.uebung).muster)?.uebung ?? u[0]?.uebung, 'heldbild')}`);
   }
-  if (sp) return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${sp.zeit ? ` · ${kurzZeit(sp.zeit)} Uhr` : ''}</p><h2>${sp.spiel ? sp.titel : sp.art}</h2><p class="unter">${sp.spiel ? 'Spieltag' : `${sp.min} Min Training`}</p><p class="warum">${grund(x, S.sport)}</p>
+  if (sp) return zeige(el, html`<div class="heldtext"><p class="titel">${wann}${sp.zeit ? ` · ${kurzZeit(sp.zeit)} Uhr` : ''}</p><h2 class="${(sp.spiel ? sp.titel : sp.art).length > 13 ? "lang" : ""}">${sp.spiel ? sp.titel : sp.art}</h2><p class="unter">${sp.spiel ? 'Spieltag' : `${sp.min} Min Training`}</p><p class="warum">${grund(x, S.sport)}</p>
       <div class="knoepfe"><button class="knopf zweit" data-akt="sportWarm">Aufwärmen</button><button class="rund glas" data-akt="tagMenue" data-tag="${x.datum}" aria-label="Mehr">${ICON.mehr}</button></div></div>${figur(sp.art === 'Hockey' ? 'seitspruenge' : 'box_jumps', 'heldbild')}`);
   const n = S.woche(h).find(y => y.datum > x.datum && y.einheit) ?? S.woche(plusTage(h, 7)).find(y => y.einheit);
   return zeige(el, html`<div class="heldtext"><p class="titel">${wann}</p><h2>Pause</h2><p class="unter">${n ? `Weiter geht es ${tagName(n.datum, h) === 'Morgen' ? 'morgen' : 'am ' + tagName(n.datum, h)} mit ${n.einheit.name}.` : 'Erholung gehört zum Plan.'}</p><p class="warum">${grund(x, S.sport)}</p>

@@ -1,6 +1,8 @@
 // Der drehbare 3D-Körper (WebGL 2, ohne Bibliothek): als Muskelkarte und als bewegte Übung.
 // Modell und Bewegungen rechnet werkzeuge/figuren aus, dieselben wie für die Bilder. So passt beides genau übereinander.
 
+import { istStill, nachRuhe } from './geste.js';
+
 const DATEN = new URL('../daten/', import.meta.url);
 let geladen;
 /** Modell und Bewegungen einmal laden und für alle Ansichten behalten. */
@@ -156,6 +158,7 @@ export const GLUT = { gruen: [.030, .82, .16], gruen2: [.022, .27, .085], orange
  */
 export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = false, drehbar = true, az = null, beiMuskel, hoehe = 2.02, mitteZ = .915, beiBild } = {}) {
   const m = await laden();
+  await nachRuhe();
   const g = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
   if (!g) throw new Error('kein WebGL');
   let koerper, geraet, boden, vao, ebene, schatten, treffer, formen = [], wegGL = false;
@@ -246,7 +249,10 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     const vo = norm([k.blick[0], k.blick[1], 0]), q = k.r, r = (a, c, z) => norm([0, 1, 2].map(i => vo[i] * a + q[i] * c + (i === 2 ? z : 0)));
     g.uniform3fv(pr.u.uL1, r(1.6, -1.7, 2.3)); g.uniform3fv(pr.u.uL2, r(-1.9, 1.5, 1.7)); g.uniform3fv(pr.u.uL3, r(-1.6, -2.0, .9)); g.uniform3fv(pr.u.uL4, r(2.2, 1.8, .5));
   }
+  let neueGroesse = true;
   function groesseAnpassen() {
+    if (!neueGroesse) return;
+    neueGroesse = false;
     const d = Math.min(2, devicePixelRatio || 1), w = Math.max(2, Math.round(canvas.clientWidth * d)), h = Math.max(2, Math.round(canvas.clientHeight * d));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
@@ -254,6 +260,8 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
   function bild(zeit) {
     id = 0;
     if (!aktiv || wegGL || !canvas.isConnected) return;
+    // Gleitet gerade ein Fenster, hält die Figur kurz still und macht danach an derselben Stelle weiter
+    if (letztes && istStill()) { start += zeit - letztes; letztes = zeit; id = requestAnimationFrame(bild); return; }
     groesseAnpassen();
     const dt = Math.min(.05, (zeit - letztes) / 1000 || .016);
     letztes = zeit;
@@ -308,11 +316,11 @@ export async function ansicht(canvas, { uebung = null, muskeln = {}, bewegt = fa
     neu: nochmal, muskelBei,
     /** Blick in Grad, 0 = von vorn */
     get grad() { return ((kamera.az + drehung) * 180 / Math.PI % 360 + 360) % 360; },
-    weg() { aktiv = false; cancelAnimationFrame(id); beob.disconnect(); sichtbar.disconnect(); g.getExtension('WEBGL_lose_context')?.loseContext(); },
+    weg() { aktiv = false; cancelAnimationFrame(id); beob.disconnect(); sichtbar.disconnect(); setTimeout(() => g.getExtension('WEBGL_lose_context')?.loseContext(), 500); },
   };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); wegGL = true; });
   canvas.addEventListener('webglcontextrestored', () => { if (!aktiv) return; wegGL = false; baue(); nochmal(); });
-  const beob = new ResizeObserver(nochmal), sichtbar = new IntersectionObserver(([e]) => { const an = e.isIntersecting; if (an && !aktiv) { aktiv = true; nochmal(); } else if (!an && canvas.isConnected) { aktiv = false; cancelAnimationFrame(id); id = 0; } });
+  const beob = new ResizeObserver(() => { neueGroesse = true; nochmal(); }), sichtbar = new IntersectionObserver(([e]) => { const an = e.isIntersecting; if (an && !aktiv) { aktiv = true; nochmal(); } else if (!an && canvas.isConnected) { aktiv = false; cancelAnimationFrame(id); id = 0; } });
   baue(); a.uebung(uebung); a.muskeln(muskeln, true);
   beob.observe(canvas); sichtbar.observe(canvas);
 

@@ -6,7 +6,7 @@ import { aktionen } from './akt.js';
 import { ladeUebungen } from './uebungen.js';
 import { beiAenderung } from './speicher.js';
 import { starteSync, beiZustand, liefereStand } from './sync.js';
-import { spaeter } from './geste.js';
+import { spaeter, stille, istStill, nachRuhe } from './geste.js';
 import * as S from './stand.js';
 import * as heute from './seiten/heute.js';
 import * as plan from './seiten/plan.js';
@@ -31,6 +31,7 @@ export function geheZu(s) {
   if (!SEITEN[s]) return;
   if (s === jetzt && s === 'heute') heute.zurueckAufHeute();
   const wechsel = s !== jetzt;
+  if (wechsel) stille(120);
   jetzt = s;
   for (const e of $$('.seite')) e.hidden = e.id !== s;
   zeichne();
@@ -59,9 +60,11 @@ const start = async () => {
   if (laeuft()) oeffne();
   ziel();
   addEventListener('hashchange', ziel);
-  beiAenderung(() => zeichne());
+  // Kommt etwas aus dem Netz, während ein Fenster gleitet, wartet das Neuzeichnen kurz
+  const sanft = () => (istStill() ? nachRuhe().then(zeichne) : zeichne());
+  beiAenderung(sanft);
   beiEinheit(() => zeichne());
-  beiZustand((_, was) => { if (was === 'dash') { S.vergiss(); zeichne(); } });
+  beiZustand((_, was) => { if (was === 'dash') { S.vergiss(); sanft(); } });
   liefereStand(S.standFuerClaude);
   starteSync();
   // Neuer Tag, während die App offen blieb

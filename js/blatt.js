@@ -1,33 +1,37 @@
 // Fenster ("Blätter"), Kontextmenü, Meldungen und einfache Formulare.
 import { $, $$, html, roh, passend } from './hilfe.js';
 import { beiAenderung } from './speicher.js';
-import { px, proBild, beginnt, endet } from './geste.js';
+import { px, proBild, beginnt, endet, stille } from './geste.js';
+import { tasten, beiTasten } from './tastatur.js';
 import { schluckeKlick } from './akt.js';
 
 const offen = [];
 export const istOffen = () => offen.length > 0;
 
-/** Bildschirmtastatur: So viel deckt sie unten ab. Offene Fenster rücken darüber, statt dass iOS die Seite verschiebt. */
-let tasten = 0;
-function tastatur() {
-  const v = globalThis.visualViewport;
-  if (!v) return;
-  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), tippt = document.activeElement?.matches('input,textarea,[contenteditable]'), neu = tippt && zu > 120 && v.scale < 1.05 ? zu : 0;   // Ohne Textfeld gibt es keine Tastatur: beim Drehen des Geräts passen die Höhen nur kurz nicht zusammen
-  if (offen.length && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
-  if (neu === tasten) return;
-  const weg = tasten - neu;
-  tasten = neu;
-  document.documentElement.style.setProperty('--tasten', neu + 'px');
+/** Tastatur kommt oder geht: Das oberste Fenster steht sofort richtig und gleitet von da, wo es gerade zu sehen ist, dorthin. */
+let warBei = 0;
+const ort = b => { const r = b.el.getBoundingClientRect(); return innerWidth < 700 ? r.bottom : (r.top + r.bottom) / 2; };
+beiTasten(() => {
   const b = offen.at(-1);
-  if (b) b.el.animate?.([{ transform: `translate3d(0,${-weg}px,0)` }, { transform: 'none' }], { duration: 280, easing: FEDER });
+  if (!b) return;
+  // Kommt die Tastatur schon beim Öffnen, wird daraus eine einzige Bewegung
+  const gehtAuf = b.el.getAnimations?.().some(a => a.animationName) ?? false;
+  if (gehtAuf) b.el.style.animation = 'none';
+  b.gleite?.cancel();
+  sichtbar(b);
+  const weg = Math.round(warBei - ort(b));
+  if (weg) b.gleite = b.el.animate?.([{ transform: `translate3d(0,${weg}px,0)` }, { transform: 'none' }], { duration: gehtAuf ? 480 : 300, easing: FEDER });
+}, () => { const b = offen.at(-1); if (b) warBei = ort(b); });
+/** Das aktive Feld steht ganz im sichtbaren Teil des Fensters. */
+function sichtbar(b, weich) {
   const a = document.activeElement;
-  if (neu && b?.el.contains(a)) setTimeout(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+  if (!b?.flaeche.contains(a) || !a.matches('input,textarea,select')) return;
+  const f = b.flaeche.getBoundingClientRect(), r = a.getBoundingClientRect(), y = r.bottom > f.bottom - 12 ? r.bottom - f.bottom + 12 : r.top < f.top + 8 ? r.top - f.top - 8 : 0;
+  if (y) b.flaeche.scrollTo({ top: b.flaeche.scrollTop + (r.height > f.height ? r.top - f.top - 8 : y), behavior: weich ? 'smooth' : 'auto' });
 }
-globalThis.visualViewport?.addEventListener('resize', tastatur);
-globalThis.visualViewport?.addEventListener('scroll', tastatur);
-addEventListener('masse', tastatur);
+document.addEventListener('focusin', () => { if (tasten()) requestAnimationFrame(() => sichtbar(offen.at(-1), true)); });
 
-const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280;   // dieselbe Kurve wie Fenster in iOS
+const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280, AUF_MS = 520;   // dieselbe Kurve wie Fenster in iOS
 
 /**
  * Öffnet ein Fenster, das von unten hochgleitet. Zu geht es mit „Fertig“, „Abbrechen“, Herunterziehen oder Tippen daneben.
@@ -53,6 +57,9 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
       if (i < 0) return;
       offen.splice(i, 1);
       if (el.contains(document.activeElement)) document.activeElement.blur();
+      stille(ZU_MS + 20);
+      // Beim Zugehen bleibt das Fenster, wo es ist, auch wenn die Tastatur gerade verschwindet
+      s.style.setProperty('--tasten', tasten() + 'px'); el.style.animation = '';
       s.classList.add('geht');
       setTimeout(() => s.remove(), ZU_MS);
       ab();
@@ -70,6 +77,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   let unten = null;
   s.addEventListener('pointerdown', e => { unten = e.target; });
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
+  stille(AUF_MS);
   ziehbar(b, dunkel);
   b.neu();
   document.body.append(s);

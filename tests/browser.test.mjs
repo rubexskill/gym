@@ -216,3 +216,56 @@ gruppe('Gerät', async t => {
   });
   t.test('Links von außen', async () => { const a = alles(), s = await seite(b, web.url + '?von=dashboard#plan', { ...IPHONE, zeit: ZEIT, ...a, blur: false }); assert.ok(await s.isVisible('#plan h1')); await k(s, '#leiste [data-wert=heute]'); assert.match(await text(s, '.zurueck'), /Dashboard/); await zu(s); });
 });
+
+/** Tastatur nachstellen wie auf iOS: Das sichtbare Fenster wird kleiner, die Meldung kommt erst nach der Bewegung. */
+const mitTastatur = s => s.addInitScript(() => { const v = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1, width: innerWidth }); Object.defineProperty(globalThis, 'visualViewport', { value: v }); globalThis.tastatur = h => { v.height = innerHeight - h; v.dispatchEvent(new Event('resize')); }; });
+/** Lage eines Elements Bild für Bild mitschreiben, während `tu` läuft (echte Uhr) */
+const film = (s, sel, tu, ms = 700) => s.evaluate(async ([sel, tu, ms]) => { const l = [], t0 = performance.now(); let an = true; const f = () => { const e = [...document.querySelectorAll(sel)].at(-1); if (e) { const r = e.getBoundingClientRect(); l.push([Math.round(performance.now() - t0), Math.round(r.top), Math.round(r.bottom)]); } an && requestAnimationFrame(f); }; f(); if (tu.startsWith('tastatur')) globalThis.tastatur(Number(tu.split(' ')[1])); else { const e = [...document.querySelectorAll(tu.replace(/^focus /, ''))].at(-1); tu.startsWith('focus') ? e.focus() : e.click(); } await new Promise(r => setTimeout(r, ms)); an = false; return l; }, [sel, tu, ms]);
+const echt = async (g, mehr = {}) => { const a = alles(), s = await seite(b, web.url, { ...g, blur: false, ...a, ...mehr, geraet: { ...a.geraet, kein3d: true, ...mehr.geraet } }); await s.waitForTimeout(300); return s; };
+/** Nur in eine Richtung, ohne Zurückspringen */
+const glatt = (l, i, was) => { const w = l.map(x => x[i]), r = Math.sign(w.at(-1) - w[0]); for (let n = 1; n < w.length; n++) assert.ok((w[n] - w[n - 1]) * r >= -1, `${was} springt zurück: ${w.join(' ')}`); };
+
+gruppe('Politur', async t => {
+  for (const [n, g, H] of [['iPhone', IPHONE, 336], ['iPhone SE', KLEIN, 260], ['iPad hoch', HOCH, 400]]) t.test(`${n}: Fenster gleitet mit der Tastatur, Feld nie verdeckt`, async () => {
+    const s = await echt(g, { vorher: mitTastatur }), grenze = g.groesse[1] - H;
+    await s.evaluate(() => document.querySelector('[data-akt=sagsEinfach]').click()); await s.waitForTimeout(700);
+    glatt(await film(s, '.blatt', 'tastatur ' + H), 2, 'erstes Mal'); let r = await s.evaluate(() => { const x = document.querySelector('.sagfeld').getBoundingClientRect(); return [x.top, x.bottom]; }); assert.ok(r[0] > 0 && r[1] <= grenze, `Feld ${r}`);
+    const zu = await film(s, '.blatt', '.blatt [data-zu]', 240); glatt(zu, 1, 'zu'); await s.evaluate(() => tastatur(0)); await s.waitForTimeout(400);
+    // Ab jetzt kennt die App die Höhe und rückt sofort mit, noch bevor iOS die Tastatur meldet
+    const l = await film(s, '.blatt', '[data-akt=sagsEinfach]', 800); glatt(l, 2, 'zweites Mal'); assert.ok(l.at(-1)[2] <= grenze + 1, `endet bei ${l.at(-1)[2]}, Tastatur ab ${grenze}`);
+    glatt(await film(s, '.blatt', 'tastatur ' + H, 300), 2, 'Meldung'); assert.deepEqual(s.fehler, []); await s.context().close();
+  });
+  t.test('Tastaturhülle: Fenster kommt zurück, wenn keine Tastatur kommt', async () => {
+    const s = await echt(IPAD, { vorher: mitTastatur, geraet: { tasten: { quer: 420 } } }); await s.evaluate(() => document.querySelector('[data-akt=sagsEinfach]').click()); await s.waitForTimeout(1700);
+    assert.equal(await s.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tasten')), '0px'); assert.equal(await s.evaluate(() => localStorage.getItem('gym.geraet.tasten')), null); await s.context().close();
+  });
+  t.test('Formular: jedes Feld bleibt über der Tastatur', async () => {
+    const s = await echt(KLEIN, { vorher: mitTastatur }), grenze = 667 - 260; await s.evaluate(() => { document.querySelector('#leiste [data-wert=plan]').click(); document.querySelector('[data-akt=spielNeu]').click(); }); await s.waitForTimeout(600);
+    const n = await s.locator('.blatt input:not([type=date]):not([type=time]),.blatt textarea').count(); assert.ok(n >= 1);
+    for (let i = 0; i < n; i++) { await s.evaluate(i => { [...document.querySelectorAll('.blatt input:not([type=date]):not([type=time]),.blatt textarea')][i].focus(); tastatur(260); }, i); await s.waitForTimeout(500); const r = await s.evaluate(() => { const x = document.activeElement.getBoundingClientRect(), k = document.querySelector('.blattkopf').getBoundingClientRect(); return [x.top - k.bottom, x.bottom]; }); assert.ok(r[0] >= -1 && r[1] <= grenze, `Feld ${i}: ${r}`); }
+    await s.context().close();
+  });
+  for (const [n, g] of [['iPhone', IPHONE], ['iPhone SE', KLEIN], ['iPad hoch', HOCH]]) t.test(`${n}: kein Wort bricht mitten durch, nichts ragt aus seiner Kachel`, async () => {
+    const s = await auf(g, push()), pruefe = async wo => { const l = await s.evaluate(() => { const aus = [], lauf = document.createTreeWalker(document.body, 4), r = document.createRange(); for (let k; (k = lauf.nextNode());) { const e = k.parentElement; if (!e.getClientRects().length || e.closest('script,style,svg')) continue; for (const m of k.data.matchAll(/[\p{L}\d]{3,}/gu)) { r.setStart(k, m.index); r.setEnd(k, m.index + m[0].length); if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) aus.push('zerrissen: ' + m[0]); } r.selectNodeContents(k); const t = r.getBoundingClientRect(), x = e.closest('.einheitkarte,.karte,.gruppe,.rat,.blatt'), y = x?.getBoundingClientRect(); if (y && t.width && !e.closest('.eine,.name') && (t.right > y.right + 1 || t.left < y.left - 1)) aus.push('ragt heraus: ' + k.data); } return aus; }); assert.deepEqual(l, [], `${n}, ${wo}`); };
+    for (const x of ['heute', 'plan', 'fortschritt', 'trainer']) { await k(s, `#leiste [data-wert=${x}]`); await pruefe(x); }
+    await k(s, '#leiste [data-wert=plan]'); for (const e of ['dauerlauf', 'beine', 'push']) { await k(s, `[data-akt=einheitBearbeiten][data-id=${e}]`); await k(s, '.bauf'); await pruefe('bearbeiten ' + e); await k(s, '.blatt [data-zu]'); }
+    await k(s, '[data-akt=position]'); await k(s, '[data-pos=abwehr]'); await pruefe('Position'); await k(s, '.blatt [data-zu]'); await k(s, '#leiste [data-wert=heute]'); await k(s, '[data-akt=einstellungen]'); await pruefe('Einstellungen'); await k(s, '.blatt [data-zu]'); await k(s, '[data-akt=los]'); await pruefe('Aufwärmen'); await k(s, '[data-akt=ehAufEnde]'); await pruefe('Training'); await zu(s);
+  });
+  for (const [n, g] of [['iPhone', IPHONE], ['iPhone SE', KLEIN], ['iPad', IPAD], ['iPad hoch', HOCH]]) t.test(`${n}: sehr lange Namen bleiben in ihrer Kachel`, async () => {
+    const W = 'Donaudampfschifffahrtsgesellschaftskapitän', L = 'Ganzkörper mit besonders vielen Übungen für Brust und Rücken', { BEISPIELPLAN } = await import('../js/planer.js'), a = push(), e = structuredClone(BEISPIELPLAN.einheiten); e[0].name = L; e[1].name = W; a.daten.plan.einheiten = e; a.daten.plan.spiele = [{ ...a.daten.plan.spiele[0], titel: `Spiel gegen ${W} Nord` }]; a.daten.ziele = { prioritaeten: [{ id: 'p1', name: L }, { id: 'p2', name: W }], ziele: [{ id: 'z', titel: W + W, art: 'frei', einheit: 'cm', start: 1, ziel: 9, test: W }] };
+    const s = await auf(g, a); for (const x of ['heute', 'plan', 'fortschritt']) { await k(s, `#leiste [data-wert=${x}]`); assert.deepEqual(await s.evaluate(x => { const aus = []; for (const e of document.querySelectorAll(`#${x} b,#${x} h2,#${x} small,#${x} .eine`)) { if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect(), k = e.closest('.einheitkarte,.karte,.held,.wtag'), y = k?.getBoundingClientRect(); if (y && (r.right > y.right + 1 || r.top < y.top - 1 || r.bottom > y.bottom + 1 || (getComputedStyle(e).overflow === 'visible' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth))) aus.push(e.textContent.slice(0, 40)); } return aus; }, x), [], `${n}, ${x}`); }
+    await zu(s);
+  });
+  t.test('iPad drehen: Layout sofort richtig, auch mit offenem Fenster und im Training', async () => {
+    const p = push(new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' })); p.daten.training.einheiten = []; const s = await echt(IPAD, p), pruefe = async (b, h, wo) => { await s.setViewportSize({ width: b, height: h }); await s.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); const r = await s.evaluate(() => { const q = x => { const e = document.querySelector(x); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }; return { app: q('#app'), leiste: q('#leiste'), blatt: q('.blatt'), eh: q('.eh'), quer: document.documentElement.scrollWidth - innerWidth, y: scrollY }; }); assert.deepEqual(r.app, [0, 0, b, h], wo); assert.ok(r.quer <= 0 && r.y === 0, wo); if (r.blatt) assert.ok(r.blatt[0] >= 0 && r.blatt[1] >= 0 && r.blatt[2] <= b && r.blatt[3] <= h, `${wo}: Fenster ${r.blatt}`); if (r.eh) assert.deepEqual(r.eh, [0, 0, b, h], wo); };
+    for (const x of ['heute', 'plan', 'fortschritt', 'trainer']) { await s.evaluate(x => document.querySelector(`#leiste [data-wert=${x}]`).click(), x); await pruefe(820, 1180, x + ' hoch'); await pruefe(1180, 820, x + ' quer'); }
+    await s.evaluate(() => { document.querySelector('#leiste [data-wert=plan]').click(); document.querySelector('[data-akt=einheitBearbeiten]').click(); }); await s.waitForTimeout(700); await pruefe(820, 1180, 'Fenster hoch'); await pruefe(1180, 820, 'Fenster quer');
+    await s.evaluate(() => { document.querySelector('.blatt [data-zu]').click(); document.querySelector('#leiste [data-wert=heute]').click(); }); await s.waitForTimeout(400);
+    await s.evaluate(() => (document.querySelector('[data-akt=los]') ?? document.querySelector('[data-akt=sportWarm]')).click()); await s.waitForTimeout(600); await pruefe(820, 1180, 'Training hoch'); await pruefe(1180, 820, 'Training quer'); assert.deepEqual(s.fehler, []); await s.context().close();
+  });
+  t.test('Zurück aus dem Hintergrund: nichts bewegt sich, Pause läuft richtig weiter', async () => {
+    const s = await auf(IPHONE, push()); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); await k(s, '[data-akt=ehSatzFertig]', 100); await s.waitForTimeout(600); const bild = () => s.evaluate(() => [...document.querySelectorAll('.eh-kopf,.eh-buehne,.eh-name,.eh-fuss')].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.height].map(Math.round); })), vor = await bild();
+    const sicht = v => s.evaluate(v => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: v ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); if (!v) dispatchEvent(new Event('pageshow')); }, v);
+    await sicht(true); const z = await text(s, '.pausenzahl'); await s.clock.fastForward(20e3); await sicht(false); assert.notEqual(await text(s, '.pausenzahl'), z, 'sofort die richtige Zeit'); assert.deepEqual(await bild(), vor); await w(s, 600); assert.deepEqual(await bild(), vor); await zu(s);
+  });
+});

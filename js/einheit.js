@@ -3,6 +3,7 @@
 import { $, $$, html, zeige, ICON, PFEIL, klemme, vibriere, zahl, neueId } from './hilfe.js';
 import { aktionen, gehalten } from './akt.js';
 import { blatt, menue, meldung, formular } from './blatt.js';
+import { stille } from './geste.js';
 import { geraet, speichere, hole } from './speicher.js';
 import { figur, ring } from './bausteine.js';
 import { uebung, hatBild, bewegungVon, istLauf, istAusdauer } from './uebungen.js';
@@ -109,7 +110,7 @@ function ton(art) {
   } catch { /* kein Ton */ }
 }
 async function wachBleiben() { try { if (t && !wach && !document.hidden) { wach = await navigator.wakeLock?.request('screen'); wach?.addEventListener('release', () => { wach = null; }); } } catch { /* geht nicht überall */ } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && t && !el.hidden) wachBleiben(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && t) { tick(); if (!el.hidden) wachBleiben(); } });
 
 // ── Pausen-Uhr ────────────────────────────────────────────
 const uhrText = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -134,7 +135,7 @@ export function oeffne() {
     clearTimeout(zuUhr); el.hidden = false; el.classList.remove('geht');
     el.innerHTML = String(html`<div class="eh"><header class="eh-kopf"></header><div class="eh-balken"></div>
       <div class="eh-mitte"><div class="eh-buehne"><div class="eh-bild"></div><canvas class="eh-3d" aria-hidden="true"></canvas><div class="eh-knoepfe"></div></div><div class="eh-inhalt"></div></div><footer class="eh-fuss"></footer></div>`);
-    document.body.classList.add('training');
+    stille(440); document.body.classList.add('training');
     clearInterval(takt); takt = setInterval(tick, 250);
     wachBleiben();
   }
@@ -145,6 +146,7 @@ export function schliesse() {
   if (el.hidden || el.classList.contains('geht')) return;
   clearInterval(takt); takt = t ? setInterval(tick, 1000) : 0;
   sicht?.weg?.(); sicht = null; sichtFuer = null;
+  stille(280);
   document.body.classList.remove('training');
   el.classList.add('geht');
   zuUhr = setTimeout(() => { el.hidden = true; el.classList.remove('geht'); el.innerHTML = ''; }, 260);
