@@ -1,6 +1,6 @@
 # Fortschritt Gym-App
 
-Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 9. Bauauftrag (v1), Feedback v2, v3, v4 (Punkte 1 bis 3) und v5 (Punkte 2 bis 5, die Hockey-Animationen kommen später), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
 
 ## Version 9: Feedback v5, Punkte 2 bis 5
 
@@ -17,6 +17,24 @@ Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur
 ### Alles antippbar (Punkt 3)
 - Jede Karte und jeder Wert öffnet Details: Kennzahlen, Werte mit Verlauf und Erklärung, Balance, Muskeln, Profil, „Daran arbeiten“, Vorschläge, Serie (Wochenzeile), Rekorde, Wochen im Plan. Auch ganz ohne Daten.
 - **Selbst gefunden und behoben:** Ein Doppeltipp hat jedes Fenster geöffnet und sofort wieder geschlossen. „Etwa 1 Sätze“ heißt jetzt „1 Satz“.
+
+### Läufe (Punkt 5)
+- Unter **Fortschritt → Läufe**: alle Läufe mit Strecke, Dauer, Tempo, Puls, Zeit in den Pulszonen und Intervallen, „Alle“ zeigt die ganze Liste nach Monaten. Antippen öffnet einen Lauf.
+- Dazu Umfang je Woche, Tempo bei gleichem Puls, Weg zum Beep-Test, Bestwerte mit Hinweis, Belastung der letzten 7 Tage gegen die 4 Wochen davor, Hockey-Spiele getrennt mit Vergleich.
+- Neu: Läufe und Hockey von der Uhr werden bis zu ein Jahr rückwirkend nachgetragen (bisher nur 7 Tage). Krafttraining wie bisher.
+- **Grenzen:** Der Kurzbefehl schickt Puls und Strecke nur für die letzten 2 Tage. Ältere Läufe haben darum höchstens, was Athlytic mitbringt. Kilometer und Intervalle sind auf die Minute genau, also ungefähr. Das Beep-Level aus Läufen ist grob geschätzt, erst ein echter Test richtet es aus. Ein Spiel erkennt die App am Termin; im Lauf kannst du „Das war ein Spiel“ umstellen.
+
+### Was du auf dem iPhone prüfen sollst
+Getestet ist in WebKit mit iPhone-Maßen als Home-Bildschirm-App, aber nicht auf einem echten iPhone.
+1. App ganz schließen und zweimal öffnen. Ganz unten auf „Heute“ steht „Version 9“.
+2. **Fortschritt → Ziele:** Stehen dort sechs Ziele? Öffne „Beep-Test“, setz unter „Ziel und Termin ändern“ Level und Datum.
+3. **Dunken:** Reichhöhe eintragen, stimmen die fehlenden Zentimeter?
+4. **Trainer-Chat-Link:** In Safari claude.ai öffnen, deinen Trainer-Chat wählen, Adresse kopieren (claude.ai/chat/…), in der App unter Zahnrad → „Trainer-Chat-Link“ einfügen.
+5. **Trainer → Jetzt live reden:** Kommt „Zusammenfassung kopiert“? Öffnet sich der richtige Chat (Claude-App oder Safari)? Lässt sich der Text einfügen?
+6. **Antippen:** Tipp auf Heute, Plan und Fortschritt Karten und Zahlen an. Öffnet alles etwas Sinnvolles? Probier einen Doppeltipp.
+7. **Fortschritt → Läufe:** Nach dem nächsten Lauf den Kurzbefehl „Gym“ laufen lassen und die App öffnen. Steht der Lauf da, mit Strecke, Puls und Pulszonen?
+8. Nach dem nächsten Intervalltraining: Stimmt die Zahl der erkannten Runden ungefähr?
+9. Nach dem nächsten Hockey-Spiel: Steht es unter „Hockey-Spiele“? Wenn nicht: im Lauf „Das war ein Spiel“ antippen.
 
 ## Trainer trägt ein (Version 6)
 - Der Trainer schlägt Tests, Trainings, Hockey und Angaben (Größe, Reichhöhe, Gewicht, Position) direkt unter seiner Antwort vor. „Eintragen“ oder „Nein“, danach steht „vom Trainer“ dabei und „Rückgängig“ geht jederzeit.
