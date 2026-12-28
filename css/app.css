@@ -333,3 +333,8 @@ button.gefuehl{display:block;width:100%;text-align:left}button.gefuehl>span{disp
 .balken>button{min-height:44px;width:100%}.balken:has(>button){gap:0;margin:-8px 0}
 button.kz{width:100%;min-height:44px}.kalender{gap:0}
 .arbeit>button{min-height:44px}
+/* Läufe (v5) */
+.bestneu{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 14px;border-radius:16px;background:rgba(255,214,10,.12);font-weight:620;text-align:left}.bestneu svg{width:22px;height:22px;color:#FFD60A;flex:none}
+.warnung{width:100%;min-height:48px;padding:12px 14px;border-radius:16px;background:rgba(255,159,10,.14);color:#FFC266;font-size:14.5px;line-height:1.4;text-align:left}.warntext{color:#FFC266}
+.kacheln{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.kacheln span{background:rgba(255,255,255,.055);border-radius:15px;padding:10px 12px;font-size:12.5px;color:var(--grau2);min-width:0}.kacheln b{display:block;font-size:18px;color:var(--text);white-space:nowrap}
+#f-laeufe h3{margin:4px 0 -4px}

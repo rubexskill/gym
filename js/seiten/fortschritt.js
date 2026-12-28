@@ -16,6 +16,7 @@ import { checkKarte } from '../monatscheck.js';
 import { datumVon, plusTage, montag, kurzesDatum, tageBis, MONATE } from '../zeit.js';
 import { tresor } from '../tresor.js';
 import { POSITIONEN } from '../profil.js';
+import { laeufeKarte } from '../laufansicht.js';
 import * as S from '../stand.js';
 
 const messe = z => messungen(z, { tests: S.training().tests, einheiten: S.einheiten() });
@@ -30,7 +31,7 @@ export function zeichne(el) {
   zeige($('#f-links', el), html`<section class="karte" data-akt="${z.length ? 'mehr' : 'zielNeu'}" data-was="ziele" data-karte><div class="kopfzeile"><h2 class="titel">Ziele</h2><button class="textknopf gross" data-akt="zielNeu">Neu</button></div>${z.length ? z.map(zielKarte) : html`<p class="hinweis">Ein Ziel bekommt einen Plan, Tests und eine Prognose. Zum Beispiel höher springen.</p><button class="knopf zweit" data-akt="zielNeu">Ziel setzen</button>`}</section>
     ${vor.length ? html`<section class="karte" data-akt="mehr" data-was="vorschlaege" data-karte><div class="kopfzeile"><h2 class="titel">Vorschläge</h2></div>${ratListe(vor)}</section>` : ''}
     ${werteKarte()}
-    ${ausdauerKarte()}
+    ${laeufeKarte()}
     <section class="karte" data-akt="mehr" data-was="uebungen" data-karte><div class="kopfzeile"><h2 class="titel">Übungen</h2><small class="neben">8 Wochen</small></div>${ids.length ? html`<div class="ueliste">${ids.slice(0, 14).map(id => { const u = uebung(id), v = S.verlaufVon(id), t = trend(v, h), b = v.reduce((a, x) => (!a || x.wert > a.wert ? x : a), null); return html`<button class="uezeile" data-akt="uebungVerlauf" data-id="${id}"><span class="uebild">${figur(id)}</span><span class="uetext"><b class="name">${kurzName(id)}</b><small class="ziffern">${b ? `Best ${satzText(u, b.best)}` : ''}</small></span>${linie(v.slice(-10).map(x => x.wert), { b: 56, farbe: (t ?? 0) < -1 ? 'var(--orange)' : 'var(--gruen)' })}<span class="proz ziffern">${t == null ? '' : `${t > 0 ? '+' : ''}${Math.round(t)} %`}</span></button>`; })}</div>` : html`<p class="hinweis">Nach dem ersten Training siehst du hier Bestwerte und Trends.</p>`}</section>`);
   zeichneKoerper($('#f-koerper', el), 'fortschritt');
   const b = balance(e, von), max = Math.max(12, ...Object.values(b));
@@ -49,15 +50,6 @@ function werteKarte() {
   return html`<section class="karte" id="f-werte" data-akt="mehr" data-was="werte" data-karte><div class="kopfzeile"><h2 class="titel">Deine Werte</h2><button class="textknopf gross" data-akt="angaben">Angaben</button></div>
     ${l.length ? html`<div class="werte">${l.map(x => html`<button class="${x.stufe ?? ''}" data-akt="mehr" data-was="wert" data-id="${x.id}"><span class="wtext"><small>${x.name}</small><b class="ziffern">${x.wert}</b></span>${x.reihe.length > 1 ? linie(x.reihe, { farbe: x.stufe === 'achtung' ? 'var(--orange)' : 'var(--gruen)' }) : html`<span></span>`}<span class="wfolge">${x.text}</span></button>`)}</div>` : ''}
     ${sprung ? html`<p class="hinweis">Trag deine Reichhöhe ein, dann siehst du, wie viel dir bis zum Dunk fehlt.</p>` : ''}</section>`;
-}
-/** Minuten Laufen und Hockey je Woche, acht Wochen. */
-function ausdauerKarte() {
-  const l = S.laufWochen(), max = Math.max(60, ...l.map(x => x.lauf + x.sport)), j = l.at(-1), min = x => `${Math.round(x)} Min`;
-  if (!l.some(x => x.lauf + x.sport)) return html`<section class="karte" data-akt="mehr" data-was="ausdauer" data-karte><div class="kopfzeile"><h2 class="titel">Ausdauer</h2></div><p class="hinweis">Nach dem ersten Lauf oder Hockey siehst du hier deine Minuten pro Woche.</p></section>`;
-  return html`<section class="karte" data-akt="mehr" data-was="ausdauer" data-karte><div class="kopfzeile"><h2 class="titel">Ausdauer</h2><small class="neben">Minuten pro Woche</small></div>
-    <div class="laufbalken">${l.map((x, i) => html`<button class="${i === l.length - 1 ? 'jetzt' : ''}" data-akt="mehr" data-was="woche" data-id="${x.w}" aria-label="Woche ab ${kurzesDatum(x.w)}: Laufen ${min(x.lauf)}, Hockey ${min(x.sport)}"><b class="ziffern">${x.lauf + x.sport ? Math.round(x.lauf + x.sport) : ''}</b><span><i class="lf" style="height:${x.lauf / max * 100}%"></i><i class="sp" style="height:${x.sport / max * 100}%"></i></span><small>${Number(x.w.slice(8))}.${Number(x.w.slice(5, 7))}.</small></button>`)}</div>
-    <p class="legende"><span class="gr">Laufen</span><span class="bl">Hockey und Spiele</span></p>
-    <p class="hinweis">${j.lauf || j.sport ? `Diese Woche: ${[j.lauf && `${min(j.lauf)} gelaufen${j.hart ? ` (${min(j.hart)} hart)` : ''}`, j.sport && `${min(j.sport)} Hockey`].filter(Boolean).join(', ')}.` : 'Diese Woche noch nichts gelaufen.'}</p></section>`;
 }
 /** „Dein Profil“: Position, Stärken, Schwächen, Gefühl. Verglichen wird nur mit dir selbst. */
 function profilKarte() {

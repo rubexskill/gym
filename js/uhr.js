@@ -5,7 +5,7 @@ import { uebung, istAusdauer } from './uebungen.js';
 import { klemme } from './hilfe.js';
 
 const zahl = x => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : null);
-const TAGE = 7, NAH = 20;
+const TAGE = 7, TAGE_LAUF = 365, NAH = 20;
 
 /** Was hat die Uhr aufgezeichnet? 'kraft' | 'lauf' | 'rad' | 'hockey' | null (zählt hier nicht) */
 export const artVon = t => {
@@ -38,7 +38,7 @@ export function hockeyZeit(w, sport, laufGeplant = false) {
 }
 
 const summe = l => l.reduce((s, x) => s + x.min, 0);
-const FELDER = ['start', 'min', 'art', 'km', 'kcal', 'puls', 'last', 'hoch', 'hf'], geordnet = x => Object.fromEntries(FELDER.filter(k => x[k] != null).map(k => [k, x[k]]));
+const FELDER = ['start', 'min', 'art', 'km', 'kcal', 'puls', 'last', 'hoch', 'hf', 'm'], geordnet = x => Object.fromEntries(FELDER.filter(k => x[k] != null).map(k => [k, x[k]]));
 const passt = (a, b) => (a.start && b.start ? Math.abs(inMinuten(a.start) - inMinuten(b.start)) <= NAH : Math.abs(a.min - b.min) <= 5);
 /** Neue Angaben dazu, Vorhandenes bleibt. Nur eine vollständigere Pulsreihe ersetzt eine kürzere. So kommen zwei Geräte mit verschiedenem Stand auf dasselbe Ergebnis. */
 const fuege = (alt = [], neu) => { const l = alt.map(x => ({ ...x })); for (const w of neu) { const d = l.find(x => passt(x, w)); if (d) { const mehr = (w.hf?.filter(Boolean).length ?? 0) > (d.hf?.filter(Boolean).length ?? 0); Object.assign(d, { ...w, ...d }, mehr && { hf: w.hf, hoch: w.hoch, puls: w.puls, km: Math.max(w.km ?? 0, d.km ?? 0) || null }); } else l.push({ ...w }); } return l.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? '')).map(geordnet); };
@@ -50,11 +50,12 @@ const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * geplant(t, art): die geplante Einheit für den Tag ('kraft' | 'lauf') oder null; weg(liste, id): schon gelöscht?
  */
 export function abgleich({ heute, liste, training, sport, geplant, weg = () => false }) {
-  const aus = { sport: [], einheiten: [], weg: [], neu: [] }, ab = plusTage(heute, -TAGE);
+  const aus = { sport: [], einheiten: [], weg: [], neu: [] }, ab = plusTage(heute, -TAGE), abLauf = plusTage(heute, -TAGE_LAUF);
   for (const [t, l] of Object.entries(liste).sort(([a], [b]) => a.localeCompare(b))) {
-    if (t < ab || t > heute) continue;
-    const da = training.einheiten.filter(e => e.datum === t), sp = sport(t), pl = geplant(t, 'lauf'), hockey = [], kraft = [], lauf = [];
-    for (const w of l) if (w.art === 'kraft') kraft.push(w); else if (w.art === 'hockey' || hockeyZeit(w, sp, !!pl)) hockey.push(w); else lauf.push(w);
+    if (t < abLauf || t > heute) continue;
+    // Ältere Tage: nur Läufe und Hockey, ohne Plan dahinter
+    const alt_ = t < ab, da = training.einheiten.filter(e => e.datum === t), sp = sport(t), pl = alt_ ? null : geplant(t, 'lauf'), hockey = [], kraft = [], lauf = [];
+    for (const w of l) if (w.art === 'kraft') { if (!alt_) kraft.push(w); } else if (w.art === 'rad' && alt_) continue; else if (w.art === 'hockey' || hockeyZeit(w, sp, !!pl)) hockey.push(w); else lauf.push(w);
     if (hockey.length) {
       const alt = training.sport.find(s => s.datum === t && s.art === 'Hockey' && !s.faellt), id = `uhr-${t}-hockey`, h = hockeyZeit(hockey[0], sp);
       if (!alt ? !weg('sport', id) : !gleich(alt.uhr, fuege(alt.uhr, hockey))) { aus.sport.push({ ...(alt ?? { id, datum: t, art: 'Hockey', ...(h?.spiel && { spiel: true }) }), min: summe(fuege(alt?.uhr, hockey)), uhr: fuege(alt?.uhr, hockey) }); if (!alt) aus.neu.push(`Hockey, ${summe(hockey)} Min`); }

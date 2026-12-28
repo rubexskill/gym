@@ -26,7 +26,7 @@ const getanZeilen = t => {
   const g = S.getanAm(t);
   return [
     ...g.kraft.map(x => zeile(x.name, x.uhr ? uhrText(x.uhr) : `${x.uebungen.length} Übungen${x.min ? ` · ${x.min} Min` : ''}`, null, { akt: 'einheitZeigen', id: x.id })),
-    ...g.sport.map(x => zeile(sportName(x), x.uhr ? uhrText(x.uhr) : x.min ? `${x.min} Min` : null)),
+    ...g.sport.map(x => zeile(sportName(x), x.uhr ? uhrText(x.uhr) : x.min ? `${x.min} Min` : null, null, x.uhr && { akt: 'lauf', id: 'sport|' + x.id })),
   ];
 };
 const wochenZeilen = n => Array.from({ length: n }, (_, i) => plusTage(montag(S.heute()), -7 * i));

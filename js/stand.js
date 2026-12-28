@@ -11,6 +11,7 @@ import { sammle, abgleich } from './uhr.js';
 import { laufWirkung, zonen as rechneZonen, mitPuls, laufAuswertung, letzterLauf as letzter } from './puls.js';
 import { istGeloescht } from './mischen.js';
 import { naechsterTest, messungen, ansicht, muskelStand } from './zielrechnung.js';
+import { alleLaeufe } from './laeufe.js';
 import { angabe, wertKarten, guterTesttag, gewichtFaellig } from './werte.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
 
@@ -151,6 +152,7 @@ export const zonen = () => einmal('zonen', () => rechneZonen({ koerper: hole('ko
 export const auswertung = e => laufAuswertung(e, zonen());
 export const werte = () => einmal('werte', () => wertKarten({ koerper: hole('koerper'), tage: hole('athlytic').tage, tests: training().tests, lauf: laufWirkung(einheiten()), kniebeuge: verlaufVon('kniebeugen').filter(x => x.datum > plusTage(heute(), -84)).reduce((m, x) => Math.max(m, x.wert), 0) || null, heute: heute() }));
 /** Ziel mit fälligem Test, wenn heute ein guter Tag dafür ist. */
+export const laeufe = () => einmal('laeufe', () => alleLaeufe({ einheiten: einheiten(), sport: training().sport, zonen: zonen() }));
 export const testHeute = () => einmal('testHeute', () => { const h = heute(); if (!guterTesttag({ lage: lage(), sportHeute: sport(h), sportMorgen: sport(plusTage(h, 1)) })) return null; return ziele().find(z => { const t = naechsterTest(z, messungen(z, { tests: training().tests, einheiten: einheiten() }), h); return t && t <= h; }) ?? null; });
 export const gewichtFrage = () => gewichtFaellig(hole('koerper'), heute(), geraet.hole('gewichtFrage', ''));
 export const letzterLauf = () => einmal('letzterLauf', () => letzter(einheiten(), zonen(), heute()));

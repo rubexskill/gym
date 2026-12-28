@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { server, seite, starteBrowser, FalschesGitHub } from './hilfen.mjs';
-import { alles, training, trainer, dash, ZEIT, TAG, plus, sechsZiele } from './platzhalter.mjs';
+import { alles, training, trainer, dash, ZEIT, TAG, plus, sechsZiele, uhrLaeufe } from './platzhalter.mjs';
 import { leiteGym, leiteGesundheit, verschluessle, entschluessle } from '../js/krypto.js';
 
 const IPHONE = { groesse: [393, 852], touch: true, rand: { top: 59, bottom: 34, left: 0, right: 0 } }, KLEIN = { ...IPHONE, groesse: [375, 667], rand: { top: 20, bottom: 0, left: 0, right: 0 } }, IPAD = { groesse: [1180, 820], touch: true, rand: { top: 24, bottom: 20, left: 0, right: 0 } }, HOCH = { ...IPAD, groesse: [820, 1180] }, PRO = { ...IPAD, groesse: [1366, 1024] };
@@ -426,7 +426,29 @@ gruppe('Live reden', async t => {
 });
 
 // Jede Karte und jeder Wert öffnet etwas: je Art die ersten zwei und das letzte
-const ZIELE_TIPPEN = ['.karte:not(.koerperkarte)', '.koerperkarte h2', '.kpis>*', '.werte>*', '.balken>*', '.rekorde>*', '.arbeit>*', '.kalender button.kz', '.laufbalken>*', '.profil li button', '.gefuehl', '.rat', '.kk-text', '.einladung.schmal', '.lastreihe'];
+gruppe('Läufe', async t => {
+  t.test('Alle Läufe mit Werten, Zonen, Intervallen, Bestwerten, Spielen, Belastung und Weg zum Beep-Ziel', async () => {
+    const a = alles(), u = uhrLaeufe(TAG, plus); a.daten.training.einheiten.push(...u.einheiten); a.daten.training.sport.push(...u.sport); a.daten.ziele = { prioritaeten: [], ziele: sechsZiele() }; a.daten.ziele.ziele[0].ziel = 11;
+    const s = await auf(IPHONE, { daten: a.daten }); await k(s, '#leiste [data-wert=fortschritt]', 600);
+    const karte = await text(s, '#f-laeufe'); for (const r of [/Weg zum Beep-Test.*\/ 11/s, /Belastung, 7 Tage/, /Bestwerte/, /Tempo bei gleichem Puls.*Puls 148/s, /Hockey-Spiele/, /Umfang je Woche/, /Neuer Bestwert/]) assert.match(karte, r);
+    await k(s, '#f-laeufe [data-akt=mehr][data-was=laeufe].textknopf', 700); assert.equal(await s.evaluate(() => document.querySelectorAll('.blatt [data-akt=lauf]').length), 6);
+    await k(s, `.blatt [data-akt=lauf][data-id="einheiten|${u.einheiten[3].id}"]`, 900);
+    const lauf = await text(s, '.blatt:last-of-type, .schleier:last-of-type .blatt'); for (const r of [/Strecke/, /3,9 km/, /Tempo pro km/, /Zeit in den Pulszonen/, /Zone 4/, /Intervalle/, /Runde 3/, /700 m/, /Neuer Bestwert/]) assert.match(lauf, r);
+    await zuBlaetter(s);
+    await k(s, '#f-laeufe [data-was=beepweg]', 700); assert.match(await text(s, '.blatt'), /Level \d.*Ziel.*Level 11.*Geschätzt|Level \d[^]*Level 11/i); assert.ok(await s.locator('.blatt .diagramm svg').count()); await zuBlaetter(s);
+    await k(s, '#f-laeufe [data-was=tempo]', 700); assert.ok(await s.locator('.blatt .diagramm svg').count()); assert.match(await text(s, '.blatt .diagramm figcaption'), /\d:\d\d \/km/); await zuBlaetter(s);
+    await k(s, '#f-laeufe [data-was=spiele]', 700); assert.match(await text(s, '.blatt'), /gegen das davor[^]*5,6 km \(\+10 %\)[^]*18 Min/); await zuBlaetter(s);
+    await k(s, '#f-laeufe [data-was=belastung]', 700); assert.match(await text(s, '.blatt'), /Umfang, letzte 7 Tage[^]*Zone 4–5/); await zuBlaetter(s);
+    await k(s, '#f-laeufe [data-was=bestlauf].gzl', 700); assert.match(await text(s, '.blatt'), /Schnellster Kilometer[^]*Längster Lauf[^]*Beste Intervall-Runde/); await zu(s);
+  });
+  t.test('Ohne Läufe: erklärt, wie sie reinkommen', async () => {
+    const s = await auf(IPHONE, { daten: {} }); await k(s, '#leiste [data-wert=fortschritt]', 600);
+    assert.match(await text(s, '#f-laeufe'), /Kurzbefehl „Gym“[^]*Hockey[^]*Anleitung für den Kurzbefehl/); await k(s, '#f-laeufe [data-akt=uhrAnleitung]', 700); assert.match(await text(s, '.blatt'), /Apple Watch-Training/); await zu(s);
+  });
+});
+
+const ZIELE_TIPPEN = ['.karte:not(.koerperkarte)', '.koerperkarte h2', '.kpis>*', '.werte>*', '.balken>*', '.rekorde>*', '.arbeit>*', '.kalender button.kz', '.laufbalken>*', '#f-laeufe .gzl', '#f-laeufe .warnung', '#f-laeufe .bestneu', '.profil li button', '.gefuehl', '.rat', '.kk-text', '.einladung.schmal', '.lastreihe'];
+async function zuBlaetter(s) { for (let i = 0; i < 4 && await s.evaluate(() => { const z = [...document.querySelectorAll('.blatt [data-zu]')].at(-1); z?.click(); return !!z; }); i++) await w(s, 450); }
 async function alleAntippen(s, seite) {
   const stumm = [];
   for (const sel of ZIELE_TIPPEN) {

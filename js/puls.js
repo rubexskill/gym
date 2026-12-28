@@ -46,9 +46,9 @@ export function mitPuls(liste, bloecke = []) {
     // Ohne Uhrzeit (Athlytic gibt sie nicht immer mit) zählt der Block mit der passenden Länge, wenn es genau einen gibt
     if (!w.start) { const p = hier.filter(b => Math.abs(b.hf.length - w.min) <= Math.max(4, w.min * .15)); if (p.length === 1 && !l.some(y => y !== w && y.start === p[0].start)) w.start = p[0].start; else continue; }
     const a = inMinuten(w.start), hf = Array(w.min).fill(0), m = Array(w.min).fill(0); let strecke = 0;
-    for (const b of hier) { const v = inMinuten(b.start); b.hf.forEach((x, i) => { const j = v + i - a; if (j >= 0 && j < w.min) { hf[j] = x || hf[j]; m[j] = b.m?.[i] ?? 0; } }); }
+    for (const b of hier) { const v = inMinuten(b.start); b.hf.forEach((x, i) => { const j = v + i - a; if (j >= 0 && j < w.min) { hf[j] = x || hf[j]; m[j] = b.m?.[i] ?? m[j]; } }); }
     strecke = m.reduce((s, x) => s + x, 0); const da = hf.filter(Boolean); if (da.length < Math.min(10, w.min * .5)) continue;
-    Object.assign(w, { hf, hoch: Math.max(...da), puls: w.puls ?? Math.round(da.reduce((s, x) => s + x, 0) / da.length), ...(!w.km && w.art === 'lauf' && strecke > 500 && { km: Math.round(strecke / 10) / 100 }) });
+    Object.assign(w, { hf, ...(m.some(Boolean) && { m }), hoch: Math.max(...da), puls: w.puls ?? Math.round(da.reduce((s, x) => s + x, 0) / da.length), ...(!w.km && w.art === 'lauf' && strecke > 500 && { km: Math.round(strecke / 10) / 100 }) });
   }
   return liste;
 }

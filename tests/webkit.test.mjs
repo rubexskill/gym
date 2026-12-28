@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { starte, VERFUEGBAR } from './webkit.mjs';
-import { alles, sechsZiele, TAG, plus, dash } from './platzhalter.mjs';
+import { alles, sechsZiele, uhrLaeufe, TAG, plus, dash } from './platzhalter.mjs';
 
 const daten = () => { const a = alles(); a.daten.ziele = { ziele: sechsZiele(), prioritaeten: [] }; a.daten.koerper = { werte: [], profil: [{ id: 'reichhoehe', wert: 230 }] }; return { daten: a.daten, geraet: { dash, kein3d: true } }; };
 const bild = process.env.BILDER;
@@ -47,6 +47,21 @@ test('WebKit: Karten und Werte öffnen mit dem Finger Details, auch bei Doppelti
     // Zweimal schnell hintereinander: genau ein Fenster, und es bleibt offen
     await t.tipp('#leiste [data-wert=fortschritt]'); await t.doppelt('#f-oben .kpis button'); assert.deepEqual(await offen(), ['Serie']); await zu();
     if (bild) await t.bild(bild + '/wk_fort.png');
+    assert.deepEqual(await t.fehler(), []);
+  } finally { await t.zu(); }
+});
+
+test('WebKit: Läufe mit Details, Diagrammen und Weg zum Beep-Ziel', { skip: !VERFUEGBAR, timeout: 90e3 }, async () => {
+  const t = await starte(), d = daten(), u = uhrLaeufe(TAG, plus); d.daten.training.einheiten.push(...u.einheiten); d.daten.training.sport.push(...u.sport); d.daten.ziele.ziele[0].ziel = 11;
+  const zu = async () => { for (let i = 0; i < 4 && await t.js('return document.querySelectorAll(".schleier:not(.geht)").length'); i++) await t.tipp('.schleier:not(.geht) [data-zu]'); };
+  try {
+    await t.fahre(d); await t.tipp('#leiste [data-wert=fortschritt]');
+    assert.match(await t.sichtbar('#f-laeufe'), /Neuer Bestwert[^]*Weg zum Beep-Test[^]*Hockey-Spiele/);
+    if (bild) { await t.js('document.querySelector("#f-laeufe").scrollIntoView()'); await t.bild(bild + '/wk_laeufe.png'); }
+    await t.tipp('#f-laeufe [data-akt=lauf]', 0); assert.match(await t.sichtbar('.blatt'), /Intervalle[^]*|Strecke/); if (bild) await t.bild(bild + '/wk_lauf.png'); await zu();
+    await t.tipp('#f-laeufe [data-was=beepweg]'); assert.match(await t.sichtbar('.blatt'), /Level 11/); if (bild) await t.bild(bild + '/wk_beep.png'); await zu();
+    await t.tipp('#f-laeufe [data-was=spiele]'); assert.match(await t.sichtbar('.blatt'), /Alle Spiele/); if (bild) await t.bild(bild + '/wk_spiele.png'); await zu();
+    assert.equal(await t.js('return document.documentElement.scrollWidth <= window.innerWidth'), true, 'nichts ragt seitlich raus');
     assert.deepEqual(await t.fehler(), []);
   } finally { await t.zu(); }
 });

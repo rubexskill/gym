@@ -26,3 +26,15 @@ export { plus };
 /** Sechs Ziele ohne Werte, so wie sie in der Zentrale liegen können (nur Namen, keine Körperwerte). */
 export const sechsZiele = () => [['beep', 'Beep-Test', { test: 'Beep-Test', einheit: 'Level' }], ['dunk', 'Dunken', { test: 'Vertikalsprung', einheit: 'cm' }], ['ausdauer', 'Ausdauer', { test: 'Strecke in 12 Minuten', einheit: 'm' }], ['sprung', 'Sprungkraft', { test: 'Vertikalsprung', einheit: 'cm' }], ['muskeln', 'Muskeln', { einheit: 'Gruppen' }], ['schnell', 'Schnelligkeit', { test: 'Sprint', einheit: 's' }]]
   .map(([art, titel, mehr]) => ({ id: 'ziel-' + art, art, titel, ...mehr, seit: TAG, geaendert: TAG + 'T08:00:00Z' }));
+
+/** Erfundene Läufe und Hockey-Spiele mit Uhrdaten: drei lockere, einer mit Intervallen, zwei Spiele. */
+export function uhrLaeufe(heute, plus) {
+  const runden = [...Array(6).fill(140), ...[1, 2, 3].flatMap(() => [230, 240, 230, 130, 130])];
+  const hf = m => m.map(x => (x > 200 ? 178 : 142));
+  const lauf = (tage, mehr, name = 'Dauerlauf') => { const datum = plus(heute, tage); return { id: `uhr-${datum}-1600`, datum, einheit: 'dauerlauf', name, min: mehr.min ?? 30, uebungen: [{ uebung: 'laufen', saetze: [{ wdh: (mehr.min ?? 30) * 60 }] }], uhr: [{ art: 'lauf', start: '16:00', min: 30, km: 5, puls: 148, hf: Array(mehr.min ?? 30).fill(148), ...mehr }] }; };
+  const spiel = (tage, km, hart) => { const datum = plus(heute, tage); return { id: `spiel-${datum}`, datum, art: 'Hockey', spiel: true, min: 60, uhr: [{ art: 'hockey', start: '11:00', min: 60, km, puls: 160, hf: [...Array(hart).fill(182), ...Array(60 - hart).fill(150)] }] }; };
+  return {
+    einheiten: [lauf(-30, { km: 4.6 }), lauf(-16, { km: 4.9 }), lauf(-9, { km: 5.2 }), lauf(-1, { min: runden.length, km: 3.9, puls: 158, m: runden, hf: hf(runden), hoch: 184 }, 'Intervalle')],
+    sport: [spiel(-10, 5.1, 14), spiel(-3, 5.6, 18)],
+  };
+}
