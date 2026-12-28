@@ -43,7 +43,7 @@ export function rundeGewicht(x, u, auf = 0) {
  * Was kommt als Nächstes? Doppelte Steigerung: erst mehr Wiederholungen bis zum oberen Ziel, dann mehr Gewicht.
  * Rückgabe: { art: 'steigern'|'halten'|'senken'|'neu'|'entlastung', kg, wdh, text, grund }
  */
-export function naechstes(id, ziel, v, { entlastung = false } = {}) {
+export function naechstes(id, ziel, v, { entlastung = false, muede = false } = {}) {
   const u = uebung(id), [min, max] = ziel ?? u.wdh, gew = u.art === 'gewicht', schritt = u.schritt || 2.5, z = v.filter(x => !x.leicht), l = z.at(-1);
   if (!l) return { art: 'neu', kg: gew ? u.start ?? u.stange ?? 10 : null, wdh: min, text: 'Zum Einstieg', grund: gew ? 'Such dir ein Gewicht, bei dem noch 2–3 Wiederholungen gehen würden.' : 'Fang locker an und taste dich heran.' };
   if (u.gruppe === 'Ausdauer') return naechsterLauf(u, [min, max], l, entlastung);
@@ -51,6 +51,7 @@ export function naechstes(id, ziel, v, { entlastung = false } = {}) {
   const gefuehl = haupt.map(x => x.g).filter(Boolean), hart = gefuehl.filter(g => g === 'h').length, leicht = gefuehl.length > 0 && gefuehl.every(g => g === 'l');
   const alleOben = haupt.every(x => x.wdh >= max), untenRaus = haupt.filter(x => x.wdh < min).length, mitte = Math.max(min, Math.min(...haupt.map(x => x.wdh)));
   if (entlastung) return { art: 'entlastung', kg: gew ? rundeGewicht(k * .85, u, -1) : k, wdh: u.art === 'zeit' ? min : Math.max(min, Math.min(max, mitte)), text: 'Leichte Woche', grund: 'Weniger Gewicht, saubere Technik. Danach geht es wieder hoch.' };
+  if (muede && !untenRaus) return { art: 'halten', kg: k, wdh: gew ? mitte : Math.min(...s.map(x => x.wdh)), text: 'Halten', grund: 'Du bist seit Tagen weniger erholt. Gleiches Gewicht, sauber.' };
   if (!gew) {
     const plus = u.art === 'zeit' ? 5 : 1, w = Math.min(...s.map(x => x.wdh));
     if (hart * 2 > gefuehl.length && untenRaus) return { art: 'halten', kg: k, wdh: Math.max(1, w), text: 'Halten', grund: 'Letztes Mal war es hart. Erst sauber wiederholen.' };

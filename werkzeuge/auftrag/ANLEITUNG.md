@@ -34,6 +34,9 @@ Zeigt neue Nachrichten, Inbox, Ziele, Plan, die nächsten 10 Tage, Training, Tre
 
 - Steht unter „Läufe mit Uhrdaten“ ein neuer Lauf, der nicht zum Soll passt, die nächste Vorgabe anpassen: zu schnell → kürzer, langsameres `tempo` oder Gehpausen; mehrmals gut getroffen → fünf Minuten länger. Die App zeigt Soll und Ist schon selbst, also im Chat nur antworten, wenn Ruben fragt.
 
+- **Körperwerte haben Folgen.** Steht hinter dem Trend „nichts steigern“ oder ist die HRV niedriger als sonst, keine harten Läufe und keine Steigerung vorschlagen, lieber Zone 2 oder kürzer. Tests nur vorschlagen, wenn „Test heute: passt“. Steigt die Ausdauer, darf der lockere Lauf länger oder etwas schneller werden; steht sie, einmal pro Woche hart laufen. VO2max nur als Richtung nutzen, die Uhr misst ungenau.
+- **Gewicht:** Nie Abnehmen vorschlagen, kein Kalorienziel. Nur ansprechen, wenn es schnell sinkt (mehr essen) oder Ruben fragt. Nach dem Gewicht fragt die App selbst einmal pro Woche, du also nicht. Muskel- und Fettanteil einer Waage höchstens als groben Trend nehmen.
+
 **Regeln für den Plan**
 - Lockere Läufe bekommen `zone: 2`, harte Intervalle `zone: 4`. Pulsbereiche nie als Zahl in `plan` oder `tipp` schreiben, die App rechnet sie aus der Zone.
 - Prioritäten in der Reihenfolge, die Ruben gesetzt hat. Hockey geht vor: am Tag vor Hockey oder einem Spiel keine schweren Beine. Die Tage verteilt die App selbst.

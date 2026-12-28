@@ -3,6 +3,7 @@
 import { tag, plusTage, tageBis, istTag } from './zeit.js';
 import { klemme } from './hilfe.js';
 import { istHart, istAusdauer } from './uebungen.js';
+import { erholungsTrend } from './werte.js';
 
 const n = x => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const schnitt = l => (l.length ? l.reduce((a, b) => a + b) / l.length : null);
@@ -42,7 +43,7 @@ export function lage(tage, heute = tag()) {
   if (!d) return null;
   const e = erholungVon(alle, d), last = t => belastungVon(alle[t]), reihe = Array.from({ length: 28 }, (_, i) => plusTage(heute, i - 27)).map(t => ({ t, wert: last(t) }));
   const da = reihe.filter(x => x.wert != null && x.t < heute), kurz = schnitt(da.filter(x => x.t >= plusTage(heute, -7)).map(x => x.wert)), lang = schnitt(da.map(x => x.wert));
-  return { datum: d, frisch: d === heute, erholung: e?.wert ?? null, geschaetzt: !!e?.geschaetzt, schlafMin: n(alle[d].schlafMin), schlaf: schlafProzent(alle[d]), gestern: last(plusTage(heute, -1)), ziel: Array.isArray(alle[d].ziel) ? alle[d].ziel : null, reihe, verhaeltnis: kurz != null && lang && da.length >= 14 ? Math.round(kurz / lang * 100) / 100 : null };
+  return { datum: d, frisch: d === heute, erholung: e?.wert ?? null, geschaetzt: !!e?.geschaetzt, schlafMin: n(alle[d].schlafMin), schlaf: schlafProzent(alle[d]), gestern: last(plusTage(heute, -1)), ziel: Array.isArray(alle[d].ziel) ? alle[d].ziel : null, reihe, verhaeltnis: kurz != null && lang && da.length >= 14 ? Math.round(kurz / lang * 100) / 100 : null, werte: erholungsTrend(alle, heute) };
 }
 export const stunden = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 
@@ -60,8 +61,12 @@ export function tipp(l, { einheit = null, sportHeute = [], sportMorgen = [], ent
   if (!einheit) return { stufe, titel: sportHeute.length ? `Heute ${sportHeute[0].art}` : 'Ruhetag', text: sportHeute.length ? (stufe === 'niedrig' ? 'Du bist noch nicht erholt. Lauf dich gründlich warm und übertreib es nicht.' : 'Das zählt als Training. Kraft macht heute Pause.') : stufe === 'niedrig' ? 'Dein Körper braucht die Pause heute wirklich.' : 'Pause gehört zum Plan. Lockere Bewegung ist gut.' };
   const hart = istAusdauer(einheit) && istHart(einheit);
   if (hart && (stufe === 'niedrig' || viel)) return { stufe: stufe === 'niedrig' ? stufe : 'mittel', titel: 'Lieber locker laufen', text: `${stufe === 'niedrig' ? 'Du bist wenig erholt' : 'Diese Woche ist deutlich mehr als sonst'}. Lauf heute locker statt Intervalle, die holst du nach.`, locker: true };
+  // Mehrere Tage zählen mehr als eine Nacht: harte Läufe nur, wenn die HRV im normalen Bereich liegt (Vesterinen 2016)
+  const w = l.werte, grund = w?.zeichen.join(' und ');
+  if (hart && (w?.muede || w?.hrv?.stufe === 'tief')) return { stufe: 'mittel', titel: 'Lieber locker laufen', text: `Seit Tagen ${grund}. Lauf heute in Zone 2, die Intervalle holst du nach.`, locker: true };
   if (stufe === 'niedrig') return { stufe, titel: 'Heute locker', text: wenigSchlaf ? 'Kurze Nacht und wenig erholt: kürzere Einheit, ein Satz weniger, nichts bis zum Limit.' : 'Wenig erholt: kürzere Einheit, ein Satz weniger, nichts bis zum Limit.', kuerzer: true };
   if (viel) return { stufe: 'mittel', titel: 'Last im Blick', text: 'Diese Woche ist deutlich mehr als sonst. Bleib bei den Gewichten vom letzten Mal.' };
+  if (w?.muede) return { stufe: 'mittel', titel: 'Heute nicht steigern', text: `Seit Tagen ${grund}. ${istAusdauer(einheit) ? 'Lauf ganz ruhig, gern zehn Minuten kürzer.' : 'Nimm die Gewichte vom letzten Mal und hör zwei Wiederholungen vor Schluss auf.'}` };
   if (stufe === 'mittel') return { stufe, titel: 'Ganz normal', text: wenigSchlaf ? 'Kurze Nacht: Plane die Pausen etwas länger ein.' : istAusdauer(einheit) ? 'Lauf nach Plan und fang die erste Runde ruhig an.' : 'Trainier nach Plan und lass 1–2 Wiederholungen übrig.' };
   return { stufe, titel: 'Gut erholt', text: (l.gestern ?? 0) >= 7 ? 'Trotz viel Last gestern bist du bereit. Steigern ist drin.' : morgenSpiel ? 'Bereit, aber morgen ist Spiel: sauber statt schwer.' : istAusdauer(einheit) ? 'Guter Tag zum Laufen. Halte das Tempo in allen Runden.' : 'Guter Tag, um Gewicht oder Wiederholungen zu steigern.' };
 }

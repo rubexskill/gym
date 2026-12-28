@@ -1,13 +1,14 @@
 // Seite „Trainer“: Chat mit dem Trainer. Antworten schreibt der geplante Claude-Auftrag nach gym-daten/trainer.json.
-import { $, html, zeige, ICON, roh, esc } from '../hilfe.js';
+import { $, html, zeige, ICON, roh, esc, zahl } from '../hilfe.js';
 import { aktionen } from '../akt.js';
 import { tasten, beiTasten } from '../tastatur.js';
-import { meldung } from '../blatt.js';
+import { meldung, menue, formular } from '../blatt.js';
+import { pruefeAngabe } from '../werte.js';
 import { tresor } from '../tresor.js';
 import { schluessel } from '../github.js';
 import { geraet, hole, speichere } from '../speicher.js';
 import { tagName } from '../planer.js';
-import { tag, uhr } from '../zeit.js';
+import { tag, uhr, plusTage } from '../zeit.js';
 import { gleicheAlles } from '../sync.js';
 import { figur } from '../bausteine.js';
 import { eintragKarten } from '../eintraege.js';
@@ -45,11 +46,16 @@ export function zeichne(el) {
   const l = nachrichten(), chat = $('.chat', el), war = chat.scrollTop + chat.clientHeight > chat.scrollHeight - 60, letzte = l.at(-1);
   let d = '';
   const neu = zeige(chat, l.length ? html`${l.map(n => { const t = tag(new Date(n.zeit)), kopf = t !== d ? html`<p class="chattag">${tagName(t, S.heute())}</p>` : ''; d = t; return html`${kopf}<div class="blase ${n.von === 'ich' ? 'ich' : 'er'}">${schoen(n.text)}<small>${uhr(new Date(n.zeit))}</small></div>${n.eintraege?.length ? eintragKarten(n) : ''}`; })}
-      ${letzte.von === 'ich' ? html`<p class="wartet"><i></i>${!schluessel() ? 'Bleibt auf dem Gerät, bis du die Zentrale verbindest' : !tresor() ? 'Bleibt auf dem Gerät, bis du das Gym-Passwort einrichtest' : wannAntwort()}</p>` : ''}`
-    : html`<div class="chatleer">${figur('kettlebell_swing')}<h2>Frag deinen Trainer</h2><p>Er kennt deinen Plan, deine Ziele und deinen Fortschritt. ${wannAntwort()}.</p><div class="beispiele">${FRAGEN.map(f => html`<button data-akt="chatFrage">${f}</button>`)}</div></div>`);
+      ${letzte.von === 'ich' ? html`<p class="wartet"><i></i>${!schluessel() ? 'Bleibt auf dem Gerät, bis du die Zentrale verbindest' : !tresor() ? 'Bleibt auf dem Gerät, bis du das Gym-Passwort einrichtest' : wannAntwort()}</p>` : ''}${gewichtKarte()}`
+    : html`<div class="chatleer">${figur('kettlebell_swing')}<h2>Frag deinen Trainer</h2><p>Er kennt deinen Plan, deine Ziele und deinen Fortschritt. ${wannAntwort()}.</p><div class="beispiele">${FRAGEN.map(f => html`<button data-akt="chatFrage">${f}</button>`)}</div></div>${gewichtKarte()}`);
   if (neu && war) unten(el, false);
   if (!el.hidden && l.length) gelesen();
 }
+/** Einmal pro Woche, wenn von der Waage nichts kommt. */
+const gewichtKarte = () => (tresor() && S.gewichtFrage() ? html`<div class="blase er frage"><p>Wie viel wiegst du gerade? Einmal pro Woche reicht.</p><div class="knoepfe"><button class="knopf klein gruen" data-akt="gewichtJa">Eintragen</button><button class="knopf klein zweit" data-akt="gewichtNein">Nicht jetzt</button></div></div>` : '');
+aktionen.gewichtJa = () => formular({ titel: 'Dein Gewicht', felder: [{ name: 'wert', text: 'Gewicht (kg)', zahl: true }], oben: html`<p class="hinweis">Am besten morgens vor dem Frühstück. Nur verschlüsselt gespeichert.</p>`,
+  speichern: w => { const x = zahl(w.wert), f = pruefeAngabe('gewicht', x); if (f) return f; S.setzeAngabe('gewicht', x); meldung('Gemerkt'); } });
+aktionen.gewichtNein = b => { const r = b.getBoundingClientRect(), spaeter = wann => () => { geraet.setze('gewichtFrage', wann); zeichne($('#trainer')); }; menue(r.left, r.top - 130, 'Nach dem Gewicht fragen', [{ text: 'Nächste Woche wieder', tu: spaeter(plusTage(S.heute(), 7)) }, { text: 'Nicht mehr fragen', tu: spaeter('nie') }]); };
 const gelesen = () => { const z = nachrichten().filter(n => n.von === 'trainer').at(-1)?.zeit; if (z && z > geraet.hole('gelesen', '')) { geraet.setze('gelesen', z); setTimeout(() => $('#leiste [data-wert=trainer] em')?.remove(), 0); } };
 const unten = (el, weich = true) => requestAnimationFrame(() => { const c = $('.chat', el); c?.scrollTo({ top: c.scrollHeight, behavior: weich ? 'smooth' : 'auto' }); });
 export const auf = el => { unten(el, false); if (schluessel()) gleicheAlles(); };

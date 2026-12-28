@@ -5,6 +5,11 @@ import fs from 'node:fs';
 import { setzeUebungen } from '../js/uebungen.js';
 import { sammle, abgleich, hockeyZeit, artVon, uhrText } from '../js/uhr.js';
 import { zonen, zoneText, zielZone, laufAuswertung, mitPuls, zeitInZonen, letzterLauf } from '../js/puls.js';
+import { erholungsTrend, gewichtTrend, dunk, wertKarten, guterTesttag, gewichtFaellig } from '../js/werte.js';
+import { lage as athLage, tipp } from '../js/athlytic.js';
+import { entlastungFaellig } from '../js/ratgeber.js';
+import { plusTage } from '../js/zeit.js';
+import { naechstes } from '../js/logik.js';
 import * as K from '../js/krypto.js';
 import '../js/kurzbefehl.js';
 setzeUebungen(JSON.parse(fs.readFileSync(new URL('../daten/uebungen.json', import.meta.url))).uebungen);
@@ -81,4 +86,21 @@ test('Pulsblöcke gehören zum richtigen Training, auch ohne Uhrzeit', () => {
   const b = [{ datum: H, start: '16:00', hf: Array(40).fill(150), m: Array(40).fill(160) }], a = mitPuls({ [H]: [{ start: '16:02', min: 35, art: 'lauf' }] }, b)[H][0]; assert.deepEqual([a.hf.length, a.puls, a.km], [35, 150, 5.6]);
   assert.equal(mitPuls({ [H]: [{ min: 41, art: 'lauf' }] }, b)[H][0].start, '16:00'); assert.equal(mitPuls({ [H]: [{ min: 90, art: 'lauf' }] }, b)[H][0].hf, undefined); assert.equal(mitPuls({ [H]: [{ start: '09:00', min: 40, art: 'lauf' }] }, b)[H][0].hf, undefined);
   const w = mitPuls({ [H]: [{ start: '16:02', min: 35, art: 'lauf' }] }, b)[H], e = los(w, { plan: { lauf: { ...lauf, uebungen: [{ ...lauf.uebungen[0], zone: 2, km: 5 }] } } }).einheiten[0]; assert.deepEqual(e.soll, { uebung: 'laufen', zone: 2, km: 5 }); assert.equal(los(w, { training: { einheiten: [e], sport: [] } }).einheiten.length, 0);
+});
+const tageMit = f => Object.fromEntries(Array.from({ length: 50 }, (_, i) => [plusTage(H, -i), { erholung: 70, schlafMin: 480, belastung: 4, hrv: 60 + (i % 5) * 2, ruhepuls: 55 + (i % 3), ...f(i) }]));
+test('Körperwerte über Tage: HRV tief macht harte Läufe locker, zwei Zeichen bremsen auch Kraft', () => {
+  const gut = tageMit(() => ({})), tief = tageMit(i => (i < 7 ? { hrv: 48 } : {})), beide = tageMit(i => (i < 7 ? { hrv: 48, ruhepuls: 63 } : {}));
+  assert.deepEqual([erholungsTrend(gut, H).hrv.stufe, erholungsTrend(gut, H).muede, erholungsTrend(tief, H).hrv.stufe, erholungsTrend(tief, H).muede, erholungsTrend(beide, H).muede], ['normal', false, 'tief', false, true]); assert.equal(erholungsTrend({ [H]: { hrv: 50 } }, H), null, 'zu wenige Tage');
+  const hart = { uebungen: [{ uebung: 'intervalle_4x4' }] }, kraft = { uebungen: [{ uebung: 'bankdruecken' }] }, t = (x, einheit) => tipp(athLage(x, H), { einheit });
+  assert.ok(!t(gut, hart).locker); assert.ok(t(tief, hart).locker); assert.equal(t(tief, kraft).titel, 'Gut erholt'); assert.equal(t(beide, kraft).titel, 'Heute nicht steigern'); assert.match(t(beide, kraft).text, /HRV niedriger als sonst und Ruhepuls höher/);
+  const e = Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, datum: plusTage(H, -7 - Math.floor(i / 3) * 7 + i % 3), uebungen: [{ uebung: 'bankdruecken', saetze: [{ kg: 40, wdh: 8 }] }] })), en = x => entlastungFaellig({ einheiten: e, lage: athLage(x, H), heute: H });
+  const v = [{ datum: H, saetze: [{ kg: 40, wdh: 8 }], best: { kg: 40, wdh: 8 }, wert: 50 }]; assert.deepEqual([naechstes('bankdruecken', [6, 8], v).art, naechstes('bankdruecken', [6, 8], v, { muede: true }).art, naechstes('bankdruecken', [6, 8], v, { muede: true }).kg], ['steigern', 'halten', 40]);
+  assert.equal(en(gut), null); assert.deepEqual(en(beide), { grund: 'Gerade ist alles etwas viel.' }); assert.ok(guterTesttag({ lage: athLage(gut, H) })); assert.ok(!guterTesttag({ lage: athLage(tief, H) })); assert.ok(!guterTesttag({ lage: athLage(gut, H), sportMorgen: [{ spiel: true }] }));
+});
+test('Gewicht, Dunk und Karten: jede Zeile sagt, was daraus folgt', () => {
+  const g = f => ({ profil: [{ id: 'reichhoehe', wert: 230 }], werte: [0, 7, 14, 21, 28].map(i => ({ art: 'gewicht', datum: plusTage(H, -i), wert: f(i) })) }); assert.equal(gewichtTrend(g(() => 70), H).richtung, 'gleich'); assert.ok(gewichtTrend(g(i => 70 + i * .12), H).schnellAb); assert.ok(!gewichtTrend(g(i => 70 + i * .04), H).schnellAb);
+  assert.deepEqual(dunk(g(() => 70), 50), { hoehe: 280, fehlt: 40 }); assert.equal(dunk({ profil: [] }, 50), null);
+  const k = wertKarten({ koerper: { ...g(() => 70), werte: [...g(() => 70).werte, { art: 'vo2max', datum: plusTage(H, -40), wert: 48 }, { art: 'vo2max', datum: H, wert: 51 }] }, tage: tageMit(() => ({})), tests: [{ datum: plusTage(H, -30), name: 'Beep-Test', wert: 8, einheit: 'Level' }, { datum: H, name: 'Beep-Test', wert: 9.5, einheit: 'Level' }, { datum: H, name: 'Vertikalsprung', wert: 50, einheit: 'cm' }], kniebeuge: 84, heute: H });
+  assert.deepEqual(k.map(x => x.id), ['beep', 'vo2max', 'hrv', 'ruhepuls', 'schlaf', 'gewicht', 'dunk']); const t = Object.fromEntries(k.map(x => [x.id, x.wert + ' ' + x.text])); assert.match(t.beep, /Level 9,5 1,5 Level mehr/); assert.match(t.vo2max, /Steigt/); assert.match(t.gewicht, /1,2-faches/); assert.match(t.dunk, /40 cm.*2,80 m/); assert.ok(k.every(x => x.text)); assert.deepEqual(wertKarten({ heute: H }), []);
+  assert.ok(gewichtFaellig({ werte: [] }, H, '')); assert.ok(!gewichtFaellig(g(() => 70), H, '')); assert.ok(!gewichtFaellig({ werte: [] }, H, 'nie')); assert.ok(!gewichtFaellig({ werte: [] }, H, plusTage(H, 3)));
 });

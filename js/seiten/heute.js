@@ -83,6 +83,7 @@ function form(x) {
       <span class="formwert">${ring(l.gestern == null ? null : l.gestern / 10, 'var(--lila)', { innen: html`<b>${l.gestern == null ? '–' : kg(l.gestern)}</b>` })}<small>Last gestern</small></span></button>
       <div class="lastreihe" aria-hidden="true">${last.map(y => html`<i style="height:${y.wert == null ? 4 : Math.min(100, Math.max(6, y.wert * 10))}%" class="${y.wert == null ? 'leer' : y.t === S.heute() ? 'heute' : ''}"></i>`)}</div>` : ''}
     <div class="tipp-text"><b>${t.titel}</b><p>${c ? c.text : t.text}</p></div>
+    ${(z => (z ? html`<button class="textknopf" data-akt="zielZeigen" data-id="${z.id}">Guter Tag für deinen Test: ${z.test ?? z.titel} ${PFEIL}</button>` : ''))(S.testHeute())}
     ${!l && schluessel() ? html`<button class="textknopf" data-akt="einstellungen">Athlytic verbinden ${PFEIL}</button>` : ''}`);
 }
 

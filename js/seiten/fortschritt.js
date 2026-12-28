@@ -27,6 +27,7 @@ export function zeichne(el) {
   const ids = [...new Set([...e].sort((a, b) => b.datum.localeCompare(a.datum)).flatMap(x => x.uebungen.map(y => y.uebung)))].filter(id => !['Aufwärmen', 'Ausdauer'].includes(uebung(id).gruppe)), ar = S.arbeiten(), vor = S.vorschlaege(), z = S.ziele();
   zeige($('#f-links', el), html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Ziele</h2><button class="textknopf gross" data-akt="zielNeu">Neu</button></div>${z.length ? z.map(zielKarte) : html`<p class="hinweis">Ein Ziel bekommt einen Plan, Tests und eine Prognose. Zum Beispiel höher springen.</p><button class="knopf zweit" data-akt="zielNeu">Ziel setzen</button>`}</section>
     ${vor.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Vorschläge</h2></div>${ratListe(vor)}</section>` : ''}
+    ${werteKarte()}
     ${ausdauerKarte()}
     <section class="karte"><div class="kopfzeile"><h2 class="titel">Übungen</h2><small class="neben">8 Wochen</small></div>${ids.length ? html`<div class="ueliste">${ids.slice(0, 14).map(id => { const u = uebung(id), v = S.verlaufVon(id), t = trend(v, h), b = v.reduce((a, x) => (!a || x.wert > a.wert ? x : a), null); return html`<button class="uezeile" data-akt="uebungVerlauf" data-id="${id}"><span class="uebild">${figur(id)}</span><span class="uetext"><b class="name">${kurzName(id)}</b><small class="ziffern">${b ? `Best ${satzText(u, b.best)}` : ''}</small></span>${linie(v.slice(-10).map(x => x.wert), { b: 56, farbe: (t ?? 0) < -1 ? 'var(--orange)' : 'var(--gruen)' })}<span class="proz ziffern">${t == null ? '' : `${t > 0 ? '+' : ''}${Math.round(t)} %`}</span></button>`; })}</div>` : html`<p class="hinweis">Nach dem ersten Training siehst du hier Bestwerte und Trends.</p>`}</section>`);
   zeichneKoerper($('#f-koerper', el), 'fortschritt');
@@ -38,6 +39,14 @@ export function zeichne(el) {
     ${rek.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Rekorde</h2></div><div class="rekorde">${rek.slice(0, 5).map(r => { const u = uebung(r.uebung); return html`<div>${ICON.pokal}<span><b>${u.name}</b><small class="ziffern">${satzText(u, r.satz)} · ${kurzesDatum(r.datum)}</small></span></div>`; })}</div></section>` : ''}
     ${checkKarte()}
     ${e.length ? html`<section class="karte"><div class="kopfzeile"><h2 class="titel">Letzte Trainings</h2></div><div class="gruppe glatt">${[...e].sort((x, y) => (y.datum + y.beginn).localeCompare(x.datum + x.beginn)).slice(0, 6).map(x => html`<button class="gzl" data-akt="einheitZeigen" data-id="${x.id}"><span class="links">${x.name}<small>${kurzesDatum(x.datum)} · ${satzZahl(x)} Sätze${x.min ? ` · ${x.min} Min` : ''}</small></span>${PFEIL}</button>`)}</div></section>` : ''}`);
+}
+/** „Deine Werte“: nur was dem Training hilft, jede Zeile mit der Folge. */
+function werteKarte() {
+  const l = S.werte(), sprung = S.ziele().some(z => z.art === 'sprung') && S.meineAngabe('reichhoehe') == null;
+  if (!l.length && !sprung) return '';
+  return html`<section class="karte" id="f-werte"><div class="kopfzeile"><h2 class="titel">Deine Werte</h2><button class="textknopf gross" data-akt="angaben">Angaben</button></div>
+    ${l.length ? html`<div class="werte">${l.map(x => html`<div class="${x.stufe ?? ''}"><span class="wtext"><small>${x.name}</small><b class="ziffern">${x.wert}</b></span>${x.reihe.length > 1 ? linie(x.reihe, { farbe: x.stufe === 'achtung' ? 'var(--orange)' : 'var(--gruen)' }) : html`<span></span>`}<p>${x.text}</p></div>`)}</div>` : ''}
+    ${sprung ? html`<p class="hinweis">Trag deine Reichhöhe ein, dann siehst du, wie viel dir bis zum Dunk fehlt.</p>` : ''}</section>`;
 }
 /** Minuten Laufen und Hockey je Woche, acht Wochen. */
 function ausdauerKarte() {

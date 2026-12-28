@@ -369,3 +369,13 @@ gruppe('Pulszonen', async t => {
     await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); assert.match(await text(s, '.eh-fuss'), /Zone 2: 140–154/); await zu(s);
   });
 });
+
+gruppe('Werte', async t => {
+  t.test('Wöchentliche Gewichtsfrage, Karte mit Folgen, Sag’s einfach kennt den Beep-Test', async () => {
+    const tresor = await leiteGym(PW, REPO), s = await auf(IPHONE, { daten: alles().daten, geraet: { dash, tresor } }); await k(s, '#leiste [data-wert=trainer]'); assert.match(await text(s, '.frage'), /Wie viel wiegst du/);
+    await k(s, '[data-akt=gewichtJa]'); await setze(s, '[name=wert]', '7'); await k(s, '[data-fertig]'); assert.match(await text(s, '.blatt'), /30 bis 200 kg/); await setze(s, '[name=wert]', '70,5'); await k(s, '[data-fertig]', 900); assert.equal(await s.locator('.frage').count(), 0); assert.deepEqual((await daten(s, 'koerper')).werte.map(x => [x.id, x.wert]), [['gewicht-' + TAG, 70.5]]);
+    await k(s, '#leiste [data-wert=fortschritt]'); assert.match(await text(s, '#f-werte'), /70,5 kg/); await k(s, '#f-werte [data-akt=angaben]'); assert.equal(await s.inputValue('[name=gewicht]'), '70,5'); await zu(s);
+    const o = await auf(IPHONE, { daten: alles().daten, geraet: { dash, tresor } }); await k(o, '#leiste [data-wert=trainer]'); await k(o, '[data-akt=gewichtNein]'); await o.getByText('Nicht mehr fragen').click(); await w(o, 400); assert.equal(await o.locator('.frage').count(), 0);
+    assert.deepEqual(await o.evaluate(async h => (await import('/js/text.js')).lies('Beep-Test Level 8,5 geschafft', { heute: h, einheiten: [], plan: { einheiten: [] } }).taten?.map(x => [x.name, x.wert, x.einheit]), TAG), [['Beep-Test', 8.5, 'Level']]); await zu(o);
+  });
+});

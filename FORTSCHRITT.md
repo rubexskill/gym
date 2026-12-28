@@ -1,6 +1,35 @@
 # Fortschritt Gym-App
 
-Version 5. Bauauftrag (v1), Feedback v2 und v3, die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Trainer trägt ein (Version 6)
+- Der Trainer schlägt Tests, Trainings, Hockey und Angaben (Größe, Reichhöhe, Gewicht, Position) direkt unter seiner Antwort vor. „Eintragen“ oder „Nein“, danach steht „vom Trainer“ dabei und „Rückgängig“ geht jederzeit.
+- Unklare Werte lehnt das Werkzeug ab, dann fragt der Trainer nach. Der Prompt bleibt gleich, alles Neue steht in der Anleitung, die der Auftrag jedes Mal liest.
+- Neue verschlüsselte Datei `gym-daten/koerper.json`: Angaben, Gewicht, VO₂max.
+
+## Läufe mit Pulszonen (Version 7)
+- **Vor dem Lauf** steht die Zielzone mit Pulsbereich auf „Heute“ und im Training. Unter „Pulszonen“ siehst und änderst du die Grenzen.
+- **Nach dem Lauf** zeigt die App Soll und Ist („70 % in Zone 2, 11 Min zu schnell“), Zeit je Zone, Tempo und einen Tipp. Vor dem nächsten Lauf erinnert sie daran.
+- Gerechnet wird mit Höchstpuls (eigener Wert, sonst gemessen, sonst 208 − 0,7 × Alter) und Ruhepuls aus Athlytic. Ohne Geburtsjahr ist es nur grob geschätzt.
+- Der Kurzbefehl „Gym“ holt jetzt Puls, Strecke, VO₂max und Gewicht. Gespeichert werden nur die Minuten im Training, nicht der ganze Tag.
+- Der Trainer sieht Dauer, Strecke, Tempo, Puls und Zeit je Zone und passt Zone, Strecke oder Tempo im Plan an.
+
+## Werte mit Folgen (Version 8)
+| Wert | Folge |
+|---|---|
+| HRV unter deinem Normalbereich (7 Tage) | Harte Läufe werden locker |
+| Zwei Zeichen zugleich (HRV, Ruhepuls, wenig Schlaf) | Gewichte halten statt steigern, nach drei Wochen Training Vorschlag für eine leichte Woche |
+| VO₂max, Tempo bei gleichem Puls, Beep-Test | Zeigt, ob das Lauftraining wirkt, und was als Nächstes hilft |
+| Test fällig und gut erholt, kein Hockey, morgen kein Spiel | „Guter Tag für deinen Test“ |
+| Gewicht | Kraft im Verhältnis zum Körper. Bei schnellem Abnehmen: mehr essen. Die App rät nie zum Abnehmen |
+| Reichhöhe und Sprungtest | Zentimeter bis zum Dunk |
+
+- Kommt kein Gewicht von der Waage, fragt die App im Reiter „Trainer“ einmal pro Woche.
+- Weggelassen: Muskel- und Fettanteil. Waagen messen das ungenau, und fürs Training folgt daraus nichts.
+
+**Nicht auf dem echten iPhone getestet:** wie iOS die Messungen in den Text schreibt, ob „Gruppieren nach Minute“ überall da ist und ob die Beurer-App das Gewicht weitergibt.
+
+**Bewusst noch nicht gebaut:** Spracherkennung vom Dashboard (`hoeren/`), Kalorien, das große Selbst-Durchtesten.
 
 ## Politur 2, nur die bekannten Fehler (Version 5)
 | Fehler | In der Gym-App |

@@ -7,6 +7,7 @@ import { blatt } from './blatt.js';
 
 const PMC = n => `https://pmc.ncbi.nlm.nih.gov/articles/PMC${n}/`, PM = n => `https://pubmed.ncbi.nlm.nih.gov/${n}/`;
 export const QUELLEN = {
+  vesterinen16: { kurz: 'Vesterinen 2016', titel: 'Harte Läufe nach HRV planen', satz: 'Wer harte Einheiten nur machte, wenn die HRV im eigenen Normalbereich lag, verbesserte sich über 3000 Meter. Die Unterschiede zur festen Planung sind insgesamt klein.', wer: 'Freizeitläuferinnen und Freizeitläufer', link: 'https://pubmed.ncbi.nlm.nih.gov/26909534/' },
   cicone19: { kurz: 'Cicone 2019', titel: 'Höchstpuls bei Kindern und Jugendlichen', satz: 'Die Formel 220 minus Alter lag bei ihnen etwa 12 Schläge zu hoch, 208 minus 0,7 mal Alter nur etwa 3 zu tief. Einzelne können trotzdem deutlich abweichen.', wer: 'Zusammenfassung mehrerer Studien mit Kindern und Jugendlichen', link: 'https://doi.org/10.1080/02701367.2019.1615605' },
   helgerud07: { kurz: 'Helgerud 2007', titel: 'Harte Intervalle verbessern die Ausdauer mehr als lockeres Laufen', satz: 'Nach acht Wochen mit 4×4 Minuten stieg die maximale Sauerstoffaufnahme um gut 7 %. Gleich viel lockeres Laufen brachte dort weniger.', wer: '40 mäßig trainierte Männer', link: PM(17414804) },
   helgerud01: { kurz: 'Helgerud 2001', titel: 'Intervalle und Leistung im Spiel', satz: 'Mit 4×4 Minuten zusätzlich zum Training liefen junge Fußballer im Spiel ein Fünftel mehr.', wer: '19 Fußballer aus der Elite-Jugend, im Schnitt 18 Jahre', link: PM(11689745) },

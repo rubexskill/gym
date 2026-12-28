@@ -39,7 +39,9 @@ export function entlastungFaellig({ einheiten, entlastungen = [], lage, heute })
   if (entlastungen.some(x => x.id >= m)) return null;
   let wochen = 0;
   for (let w = plusTage(m, -7); (!letzte || w > letzte) && einheiten.filter(e => e.datum >= w && e.datum < plusTage(w, 7)).length >= 2; w = plusTage(w, -7)) wochen++;
-  if (lage?.verhaeltnis >= 1.4 && lage.erholung != null && lage.erholung < 45) return { grund: 'Viel mehr Last als sonst und wenig erholt.' };
+  if (lage?.verhaeltnis >= 1.4 && lage.erholung != null && lage.erholung < 45) return { grund: 'Gerade ist alles etwas viel.' };
+  // Der Grund steht nach Rubens Antwort offen in vorschlaege.json, darum ohne Körperwerte
+  if (wochen >= 3 && lage?.werte?.muede) return { grund: 'Gerade ist alles etwas viel.' };
   if (wochen >= 6) return { grund: `${wochen} Wochen ohne leichte Woche.` };
   const steht = new Set(einheiten.filter(e => e.datum >= plusTage(heute, -28)).flatMap(e => e.uebungen.map(x => x.uebung))), zu = [...steht].filter(id => uebung(id).muster && stillstand(verlauf(einheiten, id)) >= 4);
   if (wochen >= 4 && zu.length >= 3) return { grund: `${zu.length} Übungen stehen seit Wochen.` };

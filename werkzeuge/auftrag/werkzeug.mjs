@@ -19,8 +19,8 @@ import { balance, verlauf, trend, stillstand, satzText, zielText } from '../../j
 import { lage } from '../../js/athlytic.js';
 import { messungen, prognose } from '../../js/zielrechnung.js';
 import { plusTage, istTag } from '../../js/zeit.js';
-import { zonen, zoneText, laufAuswertung, tempoText } from '../../js/puls.js';
-import { pruefeAngabe, ANGABEN, WAHL } from '../../js/werte.js';
+import { laufWirkung, zonen, zoneText, laufAuswertung, tempoText } from '../../js/puls.js';
+import { pruefeAngabe, ANGABEN, WAHL, reihe, richtung, gewichtTrend, dunk, istSprungtest, guterTesttag, angabe } from '../../js/werte.js';
 
 const HIER = path.resolve(import.meta.dirname, '../..');
 const REPO = process.env.ZENTRALE_REPO ?? 'rubexskill/zentrale', ZWEIG = process.env.ZENTRALE_ZWEIG ?? 'main';
@@ -95,6 +95,9 @@ async function lies() {
     const g = lage(ath?.tage, HEUTE), en = entlastungFaellig({ einheiten: e, entlastungen: plan.entlastungen, lage: g, heute: HEUTE });
     // Athlytic nur als Einordnung, nie als Zahl: Diese Ausgabe steht im Protokoll der Claude-Sitzung.
     z('\n## Tagesform (Athlytic, nur eingeordnet): Erholung ', wort(g?.erholung, 67, 34), ', Schlaf ', g?.schlafMin == null ? 'unbekannt' : g.schlafMin < 390 ? 'kurz' : 'ausreichend', ', Belastung ', g?.verhaeltnis == null ? 'unbekannt' : g.verhaeltnis >= 1.3 ? 'deutlich mehr als sonst' : g.verhaeltnis >= 1.1 ? 'etwas mehr als sonst' : g.verhaeltnis < .8 ? 'weniger als sonst' : 'wie sonst');
+    const wt = g?.werte, wohin = r => ({ auf: 'steigt', ab: 'sinkt', gleich: 'gleich' }[r] ?? 'noch kein Trend'), gw = gewichtTrend(koerper, HEUTE), sp = Math.max(0, ...training.tests.filter(istSprungtest).map(x => x.wert)), dk = dunk(koerper, sp), sportAm = t => training.sport.filter(x => x.datum === t).concat((plan.spiele ?? []).filter(x => x.datum === t).map(() => ({ spiel: true })));
+    z('Trend über Tage: HRV ', { tief: 'NIEDRIGER als sonst', hoch: 'höher als sonst', normal: 'normal' }[wt?.hrv?.stufe] ?? 'unbekannt', ', Ruhepuls ', { hoch: 'HÖHER als sonst', tief: 'niedriger als sonst', normal: 'normal' }[wt?.ruhepuls?.stufe] ?? 'unbekannt', ', Schlaf im Schnitt ', { kurz: 'zu kurz', gut: 'gut' }[wt?.schlaf?.stufe] ?? 'unbekannt', wt?.muede ? ' → nichts steigern, harte Läufe verschieben' : '');
+    z('Ausdauer: VO2max ', wohin(richtung(reihe(koerper, 'vo2max'), HEUTE)?.richtung), ', Tempo bei gleichem Puls ', wohin(richtung(laufWirkung(e), HEUTE, { ab: 3 })?.richtung), ' · Gewicht ', gw ? wohin(gw.richtung) + (gw.schnellAb ? ', SINKT SCHNELL: mehr essen ansprechen' : '') : 'unbekannt', ' · Dunk: ', dk ? (dk.fehlt ? `etwa ${dk.fehlt} cm Sprunghöhe fehlen` : 'Höhe reicht') : angabe(koerper, 'reichhoehe') ? 'kein Sprungtest' : 'Reichhöhe fehlt, einmal danach fragen', ' · Test heute: ', guterTesttag({ lage: g, sportHeute: sportAm(HEUTE), sportMorgen: sportAm(plusTage(HEUTE, 1)) }) ? 'passt' : 'eher nicht');
     if (en) z('Leichte Woche fällig: ', en.grund);
     const a = arbeitenAn({ einheiten: e, plan, prioritaeten: ziele.prioritaeten, ziele: ziele.ziele, heute: HEUTE }); if (a.length) z('\n## Schlägt die App schon selbst vor (nicht wiederholen)\n', a.map(x => `- ${x.titel}: ${x.text}`).join('\n'));
   } else if (fs.existsSync(ort('stand'))) z('\n## stand.json\n', JSON.stringify(roh('stand')));

@@ -8,9 +8,9 @@ import { uebung, setzeEigene, istAusdauer } from './uebungen.js';
 import { lage as rechneLage } from './athlytic.js';
 import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang } from './ratgeber.js';
 import { sammle, abgleich } from './uhr.js';
-import { zonen as rechneZonen, mitPuls, laufAuswertung, letzterLauf as letzter } from './puls.js';
+import { laufWirkung, zonen as rechneZonen, mitPuls, laufAuswertung, letzterLauf as letzter } from './puls.js';
 import { istGeloescht } from './mischen.js';
-import { angabe } from './werte.js';
+import { angabe, wertKarten, guterTesttag, gewichtFaellig } from './werte.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
 
 export const heute = () => tag();
@@ -54,7 +54,7 @@ export const tagPlan = (t = heute()) => woche(t).find(x => x.datum === t);
 /** Übungen einer Einheit, in leichten Wochen mit einem Satz weniger. */
 export const uebungenVon = (e, t = heute()) => (istEntlastung(t) ? e.uebungen.map(x => ({ ...x, saetze: Math.max(1, x.saetze - 1) })) : e.uebungen);
 export const minutenVon = (e, t) => dauer(uebungenVon(e, t));
-export const naechstesMal = (id, wdh) => einmal(`next${id}${wdh}`, () => naechstes(id, wdh, verlaufVon(id), { entlastung: istEntlastung() }));
+export const naechstesMal = (id, wdh) => einmal(`next${id}${wdh}`, () => naechstes(id, wdh, verlaufVon(id), { entlastung: istEntlastung(), muede: !!lage()?.werte?.muede }));
 export const verlaufVon = id => einmal('v' + id, () => verlauf(einheiten(), id));
 
 /** Seit wann benutzt Ruben die App? Vorher zählt geplanter Sport nicht. */
@@ -145,6 +145,10 @@ export const aendereZiel = (id, teil) => { const z = ziele().find(x => x.id === 
 // ── Pulszonen ─────────────────────────────────────────────
 export const zonen = () => einmal('zonen', () => rechneZonen({ koerper: hole('koerper'), tage: hole('athlytic').tage, einheiten: einheiten(), sport: training().sport, heute: heute() }));
 export const auswertung = e => laufAuswertung(e, zonen());
+export const werte = () => einmal('werte', () => wertKarten({ koerper: hole('koerper'), tage: hole('athlytic').tage, tests: training().tests, lauf: laufWirkung(einheiten()), kniebeuge: verlaufVon('kniebeugen').filter(x => x.datum > plusTage(heute(), -84)).reduce((m, x) => Math.max(m, x.wert), 0) || null, heute: heute() }));
+/** Ziel mit fälligem Test, wenn heute ein guter Tag dafür ist. */
+export const testHeute = () => einmal('testHeute', () => { const h = heute(); if (!guterTesttag({ lage: lage(), sportHeute: sport(h), sportMorgen: sport(plusTage(h, 1)) })) return null; return ziele().find(z => { const t = naechsterTest(z, messungen(z, { tests: training().tests, einheiten: einheiten() }), h); return t && t <= h; }) ?? null; });
+export const gewichtFrage = () => gewichtFaellig(hole('koerper'), heute(), geraet.hole('gewichtFrage', ''));
 export const letzterLauf = () => einmal('letzterLauf', () => letzter(einheiten(), zonen(), heute()));
 
 // ── Trainings von der Uhr ─────────────────────────────────
