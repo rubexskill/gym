@@ -9,6 +9,7 @@ import { lage as rechneLage } from './athlytic.js';
 import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang } from './ratgeber.js';
 import { sammle, abgleich } from './uhr.js';
 import { istGeloescht } from './mischen.js';
+import { angabe } from './werte.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
 
 export const heute = () => tag();
@@ -113,6 +114,30 @@ export function trageEin(datum, id, saetze) {
   const u = da.uebungen.some(x => x.uebung === id) ? da.uebungen.map(x => (x.uebung === id ? { ...x, saetze: [...x.saetze, ...s] } : x)) : [...da.uebungen, { uebung: id, saetze: s }];
   return speichere('training', 'einheiten', { ...da, uebungen: u });
 }
+/** Vorgeschlagenes Training vom Trainer. Jeder Satz trägt die Marke des Eintrags, damit „Rückgängig“ genau diese Sätze wieder herausnimmt. */
+export function trageTraining(e) {
+  const lauf = x => uebung(x.uebung).gruppe === 'Ausdauer', art = e.uebungen.every(lauf), da = einheiten().filter(x => x.datum === e.datum && (x.uebungen.length ? istAusdauer(x) === art : !art)).at(-1);
+  const neu = e.uebungen.map(x => ({ uebung: x.uebung, saetze: x.saetze.map(s => ({ ...s, marke: e.id })) }));
+  if (!da) return speichere('training', 'einheiten', { id: 'tr-' + e.id, datum: e.datum, beginn: e.datum + 'T12:00:00.000Z', name: e.name ?? (art ? 'Lauf' : 'Freies Training'), ...(e.min && { min: e.min }), uebungen: neu, marke: e.id, von: 'trainer' });
+  const { nurUhr, ...rest } = da, l = da.uebungen.map(x => ({ ...x }));
+  for (const x of neu) { const y = l.find(z => z.uebung === x.uebung); if (y) y.saetze = [...y.saetze, ...x.saetze]; else l.push(x); }
+  return speichere('training', 'einheiten', { ...rest, uebungen: l });
+}
+export function nimmTraining(marke) {
+  for (const e of einheiten().filter(x => x.uebungen.some(y => y.saetze.some(s => s.marke === marke)))) {
+    const l = e.uebungen.map(x => ({ ...x, saetze: x.saetze.filter(s => s.marke !== marke) })).filter(x => x.saetze.length);
+    if (l.length) speichere('training', 'einheiten', { ...e, uebungen: l }); else if (e.uhr && !istAusdauer(e)) speichere('training', 'einheiten', { ...e, uebungen: [], nurUhr: true }); else entferne('training', 'einheiten', e.id);
+  }
+}
+/** Feste Angabe merken, Gewicht mit Datum. wert null = wieder leer. Gibt den alten Wert zurück. */
+export function setzeAngabe(feld, wert, { von = 'ich', datum = heute() } = {}) {
+  const k = hole('koerper');
+  if (feld !== 'gewicht') { const alt = angabe(k, feld); speichere('koerper', 'profil', { id: feld, wert, von }); return alt; }
+  const da = k.werte.find(x => x.art === 'gewicht' && x.datum === datum);
+  if (wert == null) { if (da) entferne('koerper', 'werte', da.id); } else speichere('koerper', 'werte', { ...da, id: da?.id ?? 'gewicht-' + datum, art: 'gewicht', datum, wert, von });
+  return da?.wert ?? null;
+}
+export const meineAngabe = feld => angabe(hole('koerper'), feld);
 export { speichere, entferne, geraet, hole, uebung };
 export const aendereZiel = (id, teil) => { const z = ziele().find(x => x.id === id); return z && speichere('ziele', 'ziele', { ...z, ...teil }); };
 

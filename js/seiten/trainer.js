@@ -10,6 +10,7 @@ import { tagName } from '../planer.js';
 import { tag, uhr } from '../zeit.js';
 import { gleicheAlles } from '../sync.js';
 import { figur } from '../bausteine.js';
+import { eintragKarten } from '../eintraege.js';
 import * as S from '../stand.js';
 
 const nachrichten = () => [...hole('trainer').nachrichten].sort((a, b) => (a.zeit ?? '').localeCompare(b.zeit ?? ''));
@@ -43,7 +44,7 @@ export function zeichne(el) {
   }
   const l = nachrichten(), chat = $('.chat', el), war = chat.scrollTop + chat.clientHeight > chat.scrollHeight - 60, letzte = l.at(-1);
   let d = '';
-  const neu = zeige(chat, l.length ? html`${l.map(n => { const t = tag(new Date(n.zeit)), kopf = t !== d ? html`<p class="chattag">${tagName(t, S.heute())}</p>` : ''; d = t; return html`${kopf}<div class="blase ${n.von === 'ich' ? 'ich' : 'er'}">${schoen(n.text)}<small>${uhr(new Date(n.zeit))}</small></div>`; })}
+  const neu = zeige(chat, l.length ? html`${l.map(n => { const t = tag(new Date(n.zeit)), kopf = t !== d ? html`<p class="chattag">${tagName(t, S.heute())}</p>` : ''; d = t; return html`${kopf}<div class="blase ${n.von === 'ich' ? 'ich' : 'er'}">${schoen(n.text)}<small>${uhr(new Date(n.zeit))}</small></div>${n.eintraege?.length ? eintragKarten(n) : ''}`; })}
       ${letzte.von === 'ich' ? html`<p class="wartet"><i></i>${!schluessel() ? 'Bleibt auf dem Gerät, bis du die Zentrale verbindest' : !tresor() ? 'Bleibt auf dem Gerät, bis du das Gym-Passwort einrichtest' : wannAntwort()}</p>` : ''}`
     : html`<div class="chatleer">${figur('kettlebell_swing')}<h2>Frag deinen Trainer</h2><p>Er kennt deinen Plan, deine Ziele und deinen Fortschritt. ${wannAntwort()}.</p><div class="beispiele">${FRAGEN.map(f => html`<button data-akt="chatFrage">${f}</button>`)}</div></div>`);
   if (neu && war) unten(el, false);

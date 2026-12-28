@@ -11,6 +11,7 @@ export const LEER = {
   trainer: { nachrichten: [] },
   vorschlaege: { vorschlaege: [], tipp: {} },
   athlytic: { tage: {} },
+  koerper: { werte: [], profil: [] },
 };
 export const DATEIEN = Object.keys(LEER);
 

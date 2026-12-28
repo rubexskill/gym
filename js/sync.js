@@ -26,7 +26,7 @@ async function lies(name, sha) {
 }
 
 /** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Gym-Passwort bleiben sie auf dem Gerät. */
-export const GEHEIM = new Set(['training', 'inbox', 'trainer', 'athlytic']);
+export const GEHEIM = new Set(['training', 'inbox', 'trainer', 'athlytic', 'koerper']);
 async function gleicheAb(name, shaVonListe) {
   const geheim = GEHEIM.has(name);
   if (geheim && !tresor()) return;

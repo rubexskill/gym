@@ -336,3 +336,17 @@ gruppe('Hängt nie', async t => {
     const s = await auf(); await k(s, '[data-akt=sagsEinfach]'); await k(s, '.sagvorschau summary'); assert.match(await text(s, '.sagvorschau'), /Diktierfunktion aktivieren/); assert.equal(await s.evaluate(() => { const r = document.querySelector('.sagvorschau details').getBoundingClientRect(); return r.right <= innerWidth && r.height > 60; }), true); await zu(s);
   });
 });
+
+gruppe('Trainer trägt ein', async t => {
+  t.test('Vorschlag bestätigen, ablehnen, rückgängig: Test, Training, Angaben', async () => {
+    const a = alles(); a.daten.trainer = { nachrichten: [...trainer.nachrichten, { id: 'n9', von: 'trainer', text: 'Stark! Tipp unten auf Eintragen.', zeit: TAG + 'T15:20:00Z', eintraege: [{ id: 'e1', art: 'test', datum: TAG, name: 'Vertikalsprung', wert: 52, einheit: 'cm' }, { id: 'e2', art: 'training', datum: TAG, name: 'Push', min: 50, uebungen: [{ uebung: 'bankdruecken', saetze: [{ kg: 45, wdh: 8 }, { kg: 45, wdh: 7 }] }] }, { id: 'e3', art: 'profil', feld: 'groesse', wert: 181 }, { id: 'e4', art: 'profil', feld: 'position', wert: 'abwehr' }] }] };
+    const s = await auf(IPHONE, { daten: a.daten }), n0 = (await daten(s, 'training')).einheiten.length; await k(s, '#leiste [data-wert=trainer]'); assert.match(await text(s, '.eintrag'), /52 cm[^]*45.kg.×.8[^]*181 cm[^]*Verteidiger/);
+    assert.ok(!(await daten(s, 'training')).tests.some(x => x.wert === 52), 'erst nach dem Tipp');
+    await k(s, '[data-akt=eintragJa][data-id=e1]'); let d = await daten(s, 'training'); assert.deepEqual(d.tests.filter(x => x.wert === 52).map(x => [x.name, x.von]), [['Vertikalsprung', 'trainer']]); assert.match(await text(s, '.eintrag.ja'), /Eingetragen · vom Trainer/);
+    await k(s, '[data-akt=eintragNein][data-id=e3]'); assert.equal((await daten(s, 'koerper'))?.profil.length ?? 0, 0); await k(s, '[data-akt=eintragAlle]'); d = await daten(s, 'training'); assert.equal(d.einheiten.length, n0 + 1); assert.equal((await daten(s, 'plan')).regeln.position, 'abwehr');
+    await k(s, '[data-akt=eintragJa][data-id=e3]'); assert.equal((await daten(s, 'koerper')).profil[0].wert, 181);
+    for (const e of ['e1', 'e2', 'e3', 'e4']) await k(s, `[data-akt=eintragWeg][data-id=${e}]`);
+    d = await daten(s, 'training'); assert.deepEqual([d.einheiten.length, d.tests.some(x => x.wert === 52), (await daten(s, 'koerper')).profil[0].wert, (await daten(s, 'plan')).regeln.position], [n0, false, null, null]);
+    await k(s, '[data-akt=eintragJa][data-id=e1]'); assert.equal((await daten(s, 'training')).tests.filter(x => x.wert === 52).length, 1); await zu(s);
+  });
+});

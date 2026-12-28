@@ -19,6 +19,7 @@ import { balance, verlauf, trend, stillstand, satzText, zielText } from '../../j
 import { lage } from '../../js/athlytic.js';
 import { messungen, prognose } from '../../js/zielrechnung.js';
 import { plusTage, istTag } from '../../js/zeit.js';
+import { pruefeAngabe, ANGABEN, WAHL } from '../../js/werte.js';
 
 const HIER = path.resolve(import.meta.dirname, '../..');
 const REPO = process.env.ZENTRALE_REPO ?? 'rubexskill/zentrale', ZWEIG = process.env.ZENTRALE_ZWEIG ?? 'main';
@@ -30,7 +31,7 @@ if (!ZENTRALE) ende('Die Zentrale liegt nicht neben dem Gym-Repo. Beide Repos m�
 const berlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' }).format(new Date(process.env.GYM_JETZT ?? Date.now()));
 const HEUTE = berlin.slice(0, 10), STUNDE = Number(berlin.slice(11, 13)), JETZT = new Date(process.env.GYM_JETZT ?? Date.now()).toISOString();
 
-const LEER = { plan: { einheiten: [], tage: [], spiele: [], entlastungen: [], eigene: [], regeln: {} }, training: { einheiten: [], sport: [], tests: [] }, ziele: { ziele: [], prioritaeten: [] }, inbox: { eintraege: [] }, trainer: { nachrichten: [] }, vorschlaege: { vorschlaege: [], tipp: {} }, athlytic: { tage: {} } };
+const LEER = { plan: { einheiten: [], tage: [], spiele: [], entlastungen: [], eigene: [], regeln: {} }, training: { einheiten: [], sport: [], tests: [] }, ziele: { ziele: [], prioritaeten: [] }, inbox: { eintraege: [] }, trainer: { nachrichten: [] }, vorschlaege: { vorschlaege: [], tipp: {} }, athlytic: { tage: {} }, koerper: { werte: [], profil: [] } };
 const ort = (n, ordner = 'gym-daten') => path.join(ZENTRALE, ordner, n + '.json');
 const roh = (n, ordner) => { try { return JSON.parse(fs.readFileSync(ort(n, ordner), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw new Error(`${n}.json ist kein gültiges JSON`); } };
 let key = null;
@@ -65,7 +66,7 @@ async function lies() {
   z('# Stand ', berlin, ' (', tagName(HEUTE, ''), ')', training ? '' : '\nOhne GYM_PASSWORT: Training, Chat und Tagesform sind nicht lesbar. Nur Plan, Ziele und stand.json benutzen.');
   if (trainer) {
     const offen = trainer.nachrichten.filter(n => n.von === 'ich' && !n.beantwortet), alt = trainer.nachrichten.filter(n => !offen.includes(n)).slice(-12);
-    z('\n## Chat, zuletzt'); alt.forEach(n => z(n.von === 'ich' ? 'Ruben' : 'Trainer', ' (', (n.zeit ?? '').slice(0, 16), '): ', n.text));
+    z('\n## Chat, zuletzt'); alt.forEach(n => { z(n.von === 'ich' ? 'Ruben' : 'Trainer', ' (', (n.zeit ?? '').slice(0, 16), '): ', n.text); for (const x of n.eintraege ?? []) z('  [Vorschlag: ', eintragText(x), ' → ', { ja: 'eingetragen', nein: 'abgelehnt' }[x.status] ?? 'noch offen', ']'); });
     z('\n## Neue Nachrichten (beantworten, „auf“ = id)'); offen.forEach(n => z('- id ', n.id, ' (', (n.zeit ?? '').slice(0, 16), '): ', n.text)); if (!offen.length) z('keine');
   }
   if (inbox) { const neu = inbox.eintraege.filter(x => x.status === 'neu'); z('\n## Neu in der Inbox (aus „Sag’s einfach“)'); neu.forEach(x => z('- id ', x.id, x.ziel ? ` (gehört zu Ziel ${x.ziel})` : '', ' (', (x.erstellt ?? '').slice(0, 16), '): ', x.text)); if (!neu.length) z('nichts'); }
@@ -74,6 +75,7 @@ async function lies() {
   z('\n## Ziele');
   for (const x of ziele.ziele) { const m = messungen(x, { tests: training?.tests ?? [], einheiten: e }), p = training && prognose(x, m, HEUTE); z('- id ', x.id, ': ', x.titel, ', Start ', x.start ?? '?', ', Ziel ', x.ziel ?? '?', ' ', x.einheit ?? '', ' bis ', x.bis ?? '?', p ? `, jetzt ${p.jetzt}, Prognose ${p.amEnde}` : '', ', Plan von ', x.plan?.von ?? (x.plan ? 'claude' : 'niemand'), x.plan?.phasen ? ': ' + x.plan.phasen.map(f => `${f.name} (${f.wochen} Wo)`).join(' → ') : ''); }
   if (!ziele.ziele.length) z('keine');
+  if (training?.tests.length) z('\n## Tests, zuletzt: ', [...training.tests].sort((a, b) => a.datum.localeCompare(b.datum)).slice(-8).map(x => `${x.name} ${x.wert} ${x.einheit ?? ''} (${x.datum})`).join(', '));
   z('\n## Plan', plan.beispiel ? ' (noch der Beispielplan)' : '', ', ', plan.regeln?.proWoche ?? plan.einheiten.filter(x => !istAusdauer(x)).length, '× Kraft pro Woche, Läufe: ', plan.regeln?.ausdauer ?? 'automatisch', ', Position im Hockey: ', [plan.regeln?.position ?? 'nicht gesetzt', plan.regeln?.halleRolle && 'Halle ' + plan.regeln.halleRolle, plan.regeln?.feldRolle && 'Feld ' + plan.regeln.feldRolle].filter(Boolean).join(', '));
   for (const x of plan.einheiten) z('- ', x.id, ' „', x.name, '“: ', x.uebungen.map(y => `${y.uebung} ${y.saetze}×${zielText(uebung(y.uebung), y.wdh)}${y.super ? ' (Supersatz)' : ''}`).join(', '));
   if (plan.entlastungen?.length) z('Leichte Wochen ab: ', plan.entlastungen.map(x => x.id).slice(-4).join(', '));
@@ -98,16 +100,29 @@ async function lies() {
   console.log(l.join('\n'));
 }
 
+/** Vorgeschlagener Eintrag in Worten. Bei Angaben zum Körper nur der Name, nie der Wert (die Ausgabe steht im Protokoll). */
+const eintragText = x => (x.art === 'test' ? `Test ${x.name} ${x.wert} ${x.einheit}, ${x.datum}` : x.art === 'sport' ? `${x.sport} ${x.min} Min, ${x.datum}` : x.art === 'training' ? `Training ${x.datum}: ${x.uebungen.map(y => `${y.uebung} ${y.saetze.length} Sätze`).join(', ')}` : `Angabe ${(ANGABEN[x.feld] ?? WAHL[x.feld])?.name}`);
+
 // ── Schreiben ─────────────────────────────────────────────
 /** Werte, die nie offen in die Zentrale dürfen. plan, ziele und vorschlaege sind nicht verschlüsselt. */
 const GESUNDHEIT = /\b(hrv|ruhepuls|herzfrequenz|bpm|erholung\s*(?:von|bei|:)?\s*\d|recovery|schlaf\w*\s*(?:von|bei|:)?\s*\d|\d+(?:[.,]\d+)?\s*(?:h|std|stunden)\s*(?:schlaf|geschlafen)|körpergewicht|verletz\w*|schmerz\w*|zwick\w*|krank\w*|diagnose)\b/i;
 export function pruefeAntwort(a, { plan, ziele, trainer, inbox }) {
   const f = [], text = (x, wo, max) => { if (typeof x !== 'string' || !x.trim()) f.push(`${wo}: Text fehlt`); else if (x.length > max) f.push(`${wo}: höchstens ${max} Zeichen (sind ${x.length})`); }, offen = (x, wo) => { const t = GESUNDHEIT.exec(JSON.stringify(x)); if (t) f.push(`${wo}: „${t[0]}“ ist eine Gesundheitsangabe. Diese Datei liegt unverschlüsselt. So etwas gehört nur in „antworten“.`); };
-  const ERLAUBT = ['antworten', 'inbox', 'vorschlaege', 'tipp', 'ziele', 'plan', 'einheiten', 'spiele'];
+  const ERLAUBT = ['antworten', 'inbox', 'vorschlaege', 'tipp', 'ziele', 'plan', 'einheiten', 'spiele', 'tests', 'trainings', 'sport', 'profil'];
   for (const k of Object.keys(a)) if (!ERLAUBT.includes(k)) f.push(`„${k}“ kenne ich nicht. Erlaubt: ${ERLAUBT.join(', ')}`);
   for (const x of a.antworten ?? []) { text(x.text, 'antworten', 4000); for (const id of [x.auf].flat().filter(Boolean)) if (!trainer?.nachrichten.some(n => n.id === id)) f.push(`antworten: Nachricht ${id} gibt es nicht`); }
   for (const x of a.inbox ?? []) { if (!inbox?.eintraege.some(n => n.id === x.id)) f.push(`inbox: ${x.id} gibt es nicht`); text(x.ergebnis, 'inbox.ergebnis', 2000); }
   if ((a.antworten?.length || a.inbox?.length) && !process.env.GYM_PASSWORT) f.push('GYM_PASSWORT fehlt: Antworten können nicht verschlüsselt werden.');
+  // Vorgeschlagene Einträge hängen an einer Antwort. Ruben bestätigt sie in der App.
+  const auf = new Set([...(a.antworten ?? []).flatMap(x => [x.auf].flat()), ...(a.inbox ?? []).map(x => x.id)].filter(Boolean)), von = plusTage(HEUTE, -60);
+  for (const k of ['tests', 'trainings', 'sport', 'profil']) for (const x of [a[k] ?? []].flat()) {
+    if (!a.antworten?.length && !a.inbox?.length) f.push(`${k}: braucht eine Antwort, an der der Vorschlag hängt`); else if (x.auf && !auf.has(x.auf)) f.push(`${k}: zu ${x.auf} gibt es in dieser Datei keine Antwort`);
+    if (k !== 'profil' && !(istTag(x.datum) && x.datum <= HEUTE && x.datum >= von)) f.push(`${k}: datum JJJJ-MM-TT, höchstens 60 Tage alt und nicht in der Zukunft`);
+    if (k === 'tests') { text(x.name, 'tests.name', 40); if (!(typeof x.wert === 'number' && x.wert > 0 && x.wert < 1e5) || typeof x.einheit !== 'string' || x.einheit.length > 10) f.push('tests: wert als Zahl und einheit nötig'); }
+    if (k === 'sport' && !(typeof x.art === 'string' && x.art && x.min >= 5 && x.min <= 600)) f.push('sport: art und min (5 bis 600) nötig');
+    if (k === 'profil') { const t = pruefeAngabe(x.feld, x.wert); if (t) f.push('profil: ' + t); }
+    if (k === 'trainings') { if (x.min != null && !(x.min >= 1 && x.min <= 600)) f.push('trainings.min: 1 bis 600'); if (!x.uebungen?.length) f.push('trainings: uebungen fehlt'); for (const u of x.uebungen ?? []) { if (!gibtEs(u.uebung)) f.push(`trainings: Übung „${u.uebung}“ gibt es nicht`); if (!u.saetze?.length || u.saetze.length > 12 || !u.saetze.every(s => Number.isInteger(s.wdh) && s.wdh >= 1 && s.wdh <= (gibtEs(u.uebung) && uebung(u.uebung).art === 'zeit' ? 10800 : 200) && (s.kg == null || (s.kg >= 0 && s.kg <= 500)))) f.push(`trainings: ${u.uebung} braucht saetze [{ kg?, wdh }]`); else if (gibtEs(u.uebung) && uebung(u.uebung).art === 'gewicht' && u.saetze.some(s => s.kg == null)) f.push(`trainings: ${u.uebung} braucht kg. Unklar? Dann nachfragen statt raten.`); } }
+  }
   const einheiten = new Set((a.einheiten ?? plan.einheiten).map(e => e.id)), ue = (id, wo) => { if (!gibtEs(id)) f.push(`${wo}: Übung „${id}“ gibt es nicht`); };
   const ops = (l, wo) => { for (const o of [l].flat().filter(Boolean)) {
     if (!['dazu', 'weg', 'tausch', 'saetze', 'entlastung', 'proWoche', 'ausdauer', 'einheit', 'tag'].includes(o.op)) f.push(`${wo}: op „${o.op}“ gibt es nicht`);
@@ -135,7 +150,9 @@ const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 export function trageEin(a, d) {
   const neu = new Set(), g = { geaendert: JETZT };
   // Nichts doppelt schreiben, wenn der Auftrag nach einem Fehler noch einmal läuft
-  const antwort = text => { if (!d.trainer.nachrichten.some(n => n.von === 'trainer' && n.text === text)) d.trainer.nachrichten.push({ id: neueId(), von: 'trainer', text, zeit: JETZT, ...g }); neu.add('trainer'); };
+  const texte = [...(a.antworten ?? []).map(x => ({ auf: [x.auf].flat(), text: x.text })), ...(a.inbox ?? []).map(x => ({ auf: [x.id], text: x.ergebnis }))];
+  const eintraege = text => { const i = texte.findIndex(x => x.text === text), l = []; for (const [k, art] of [['tests', 'test'], ['trainings', 'training'], ['sport', 'sport'], ['profil', 'profil']]) for (const { auf, ...x } of [a[k] ?? []].flat()) { const ziel = auf ? texte.findIndex(y => y.auf.includes(auf)) : texte.length - 1; if (ziel === i) l.push({ ...x, id: neueId(), art, ...(art === 'sport' && { sport: x.art }), ...(art === 'profil' && x.feld === 'gewicht' && { datum: x.datum ?? HEUTE }) }); } return l; };
+  const antwort = text => { if (!d.trainer.nachrichten.some(n => n.von === 'trainer' && n.text === text)) { const l = eintraege(text); d.trainer.nachrichten.push({ id: neueId(), von: 'trainer', text, zeit: JETZT, ...(l.length && { eintraege: l }), ...g }); } neu.add('trainer'); };
   for (const x of a.antworten ?? []) { const auf = [x.auf].flat(); d.trainer.nachrichten = d.trainer.nachrichten.map(n => (auf.includes(n.id) ? { ...n, beantwortet: true, ...g } : n)); antwort(x.text); }
   for (const x of a.inbox ?? []) { d.inbox.eintraege = d.inbox.eintraege.map(n => (n.id === x.id ? { ...n, status: 'erledigt', ergebnis: x.ergebnis, ...g } : n)); neu.add('inbox'); antwort(x.ergebnis); }
   for (const v of a.vorschlaege ?? []) { if (d.vorschlaege.vorschlaege.some(x => (v.id && x.id === v.id) || (x.titel === v.titel && (x.status ?? 'neu') === 'neu'))) continue; d.vorschlaege.vorschlaege.push({ id: 'c-' + neueId(), art: 'plan', status: 'neu', von: 'claude', ...v, ...g }); neu.add('vorschlaege'); }

@@ -143,7 +143,8 @@ export function lies(text, heute) {
       if (tag || /\bheute\b/i.test(t)) { taten.push({ art: 'spiel', datum, zeit: z.zeit, sport: s, titel: `${s ? s + '-' : ''}${/turnier/i.test(t) ? (s ? 'Turnier' : 'Turnier') : 'Spiel'}${gegen ? ' gegen ' + gegen : ''}` }); continue; }
     }
     // Test: „Vertikalsprung 58 cm“
-    const te = /\b(\w*sprung(?:höhe|kraft|test)?|jump ?& ?reach|vertikalsprung|standweitsprung|sprint(?:\s*\d+\s*m)?)\b.*?(\d+(?:[.,]\d+)?)\s*(cm|zentimeter|m|meter|s|sek\w*)\b/i.exec(t);
+    const te = /\b(\w*sprung(?:höhe|kraft|test)?|jump ?& ?reach|vertikalsprung|standweitsprung|sprint(?:\s*\d+\s*m)?)\b.*?(\d+(?:[.,]\d+)?)\s*(cm|zentimeter|m|meter|s|sek\w*)\b/i.exec(t), beep = /\b(?:beep|piep|shuttle)[\s-]*(?:run|test)?\b.*?(\d+(?:[.,]\d+)?)/i.exec(t);
+    if (!frage && beep) { taten.push({ art: 'test', name: 'Beep-Test', wert: f(beep[1]), einheit: 'Level', datum: datum > heute ? heute : datum }); continue; }
     if (!frage && te && !/kniebeuge|jumps/i.test(te[1])) { const e = /^(cm|z)/i.test(te[3]) ? 'cm' : /^s/i.test(te[3]) ? 's' : 'm'; taten.push({ art: 'test', name: /weit/i.test(te[1]) ? 'Standweitsprung' : /sprint/i.test(te[1]) ? 'Sprint' : 'Vertikalsprung', wert: f(te[2]), einheit: e, datum: datum > heute ? heute : datum }); continue; }
     // Sport gemacht: „Hockey 90 Minuten“
     const ue = uebungAus(ohneTag), sp = sportArt(t), mi = /(\d+(?:[.,]\d+)?)\s*(min|std|stunde|h\b)/i.exec(t);
