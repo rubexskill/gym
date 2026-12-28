@@ -10,6 +10,7 @@ import { wendeAn, entlastungFaellig, arbeitenAn, kurzstand, PRIORITAETEN, rang }
 import { sammle, abgleich } from './uhr.js';
 import { laufWirkung, zonen as rechneZonen, mitPuls, laufAuswertung, letzterLauf as letzter } from './puls.js';
 import { istGeloescht } from './mischen.js';
+import { naechsterTest, messungen, ansicht, muskelStand } from './zielrechnung.js';
 import { angabe, wertKarten, guterTesttag, gewichtFaellig } from './werte.js';
 import { tag, plusTage, montag, inMinuten, jetztMinuten } from './zeit.js';
 
@@ -84,6 +85,9 @@ export const prioritaeten = () => (hole('ziele').prioritaeten.length ? hole('zie
 /** Vor dem Ändern die Vorgabe zur eigenen Liste machen. */
 export const festePrioritaeten = () => { if (!hole('ziele').prioritaeten.length) ersetze('ziele', { prioritaeten: PRIORITAETEN.map(p => ({ ...p })) }); };
 export const ziele = () => hole('ziele').ziele;
+/** Ziel mit dem, was die App dazu ausrechnet (Dunk-Höhe, Muskelzahl). Nur zum Anzeigen, nie speichern. */
+export const zielAnsicht = z => ansicht(z, { koerper: hole('koerper'), einheiten: einheiten(), tests: training().tests });
+export const muskeln = () => muskelStand(einheiten(), heute());
 export const entlastung = () => einmal('entl', () => entlastungFaellig({ einheiten: einheiten(), entlastungen: plan().entlastungen, lage: lage(), heute: heute() }));
 export const arbeiten = () => einmal('arbeiten', () => {
   let sportTage = 0; for (let i = 0; i < 28; i++) if (sport(plusTage(heute(), -i)).length) sportTage++;

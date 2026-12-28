@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { server, seite, starteBrowser, FalschesGitHub } from './hilfen.mjs';
-import { alles, training, trainer, dash, ZEIT, TAG, plus } from './platzhalter.mjs';
+import { alles, training, trainer, dash, ZEIT, TAG, plus, sechsZiele } from './platzhalter.mjs';
 import { leiteGym, leiteGesundheit, verschluessle, entschluessle } from '../js/krypto.js';
 
 const IPHONE = { groesse: [393, 852], touch: true, rand: { top: 59, bottom: 34, left: 0, right: 0 } }, KLEIN = { ...IPHONE, groesse: [375, 667], rand: { top: 20, bottom: 0, left: 0, right: 0 } }, IPAD = { groesse: [1180, 820], touch: true, rand: { top: 24, bottom: 20, left: 0, right: 0 } }, HOCH = { ...IPAD, groesse: [820, 1180] }, PRO = { ...IPAD, groesse: [1366, 1024] };
@@ -377,5 +377,28 @@ gruppe('Werte', async t => {
     await k(s, '#leiste [data-wert=fortschritt]'); assert.match(await text(s, '#f-werte'), /70,5 kg/); await k(s, '#f-werte [data-akt=angaben]'); assert.equal(await s.inputValue('[name=gewicht]'), '70,5'); await zu(s);
     const o = await auf(IPHONE, { daten: alles().daten, geraet: { dash, tresor } }); await k(o, '#leiste [data-wert=trainer]'); await k(o, '[data-akt=gewichtNein]'); await o.getByText('Nicht mehr fragen').click(); await w(o, 400); assert.equal(await o.locator('.frage').count(), 0);
     assert.deepEqual(await o.evaluate(async h => (await import('/js/text.js')).lies('Beep-Test Level 8,5 geschafft', { heute: h, einheiten: [], plan: { einheiten: [] } }).taten?.map(x => [x.name, x.wert, x.einheit]), TAG), [['Beep-Test', 8.5, 'Level']]); await zu(o);
+  });
+});
+
+gruppe('Ziele', async t => {
+  t.test('sechs Ziele aus der Zentrale stehen unter Fortschritt, jedes öffnet Details, Dunk rechnet aus der Reichhöhe', async () => {
+    const tresor = await leiteGym(PW, REPO), a = alles();
+    a.daten.ziele = { prioritaeten: [], ziele: [] }; a.daten.koerper = { werte: [], profil: [{ id: 'reichhoehe', wert: 230 }] };
+    const gh = new FalschesGitHub({ 'gym-daten/ziele.json': JSON.stringify({ ziele: sechsZiele(), prioritaeten: [] }), 'dashboard-daten/plan.json': '{}' });
+    const s = await auf(IPHONE, { daten: a.daten, github: gh, token: 'github_pat_test', geraet: { dash, tresor } });
+    await bis(s, async () => (await daten(s, 'ziele'))?.ziele.length === 6, 'Ziele geholt'); await k(s, '#leiste [data-wert=fortschritt]');
+    const namen = await s.evaluate(() => [...document.querySelectorAll('.zielkarte b.eine')].map(x => x.textContent)); assert.deepEqual(namen, ['Beep-Test', 'Dunken', 'Ausdauer', 'Sprungkraft', 'Muskeln', 'Schnelligkeit']);
+    assert.match(await text(s, '.zielkarte[data-id=ziel-dunk]'), /noch 46 cm Sprunghöhe/); assert.match(await text(s, '.zielkarte[data-id=ziel-muskeln]'), /von|Gruppen/);
+    for (const id of ['beep', 'dunk', 'ausdauer', 'sprung', 'muskeln', 'schnell']) { await k(s, `.zielkarte[data-id=ziel-${id}]`, 900); assert.ok((await text(s, '.blatt .blattinhalt')).length > 60, id + ' leer'); await k(s, '.blatt [data-zu]', 900); }
+    await k(s, '.zielkarte[data-id=ziel-dunk]', 900); assert.match(await text(s, '.blatt'), /3,20 m[^]*2,30 m/); await k(s, '.blatt [data-zu]', 900);
+    // Ziel setzen: bei Sprints muss es schneller sein
+    await k(s, '.zielkarte[data-id=ziel-schnell]', 900); await k(s, '.blatt [data-aendern]', 900); await setze(s, '[name=ziel]', '4,5'); await k(s, '[data-fertig]', 900); assert.equal((await daten(s, 'ziele')).ziele.find(z => z.id === 'ziel-schnell').ziel, 4.5);
+    assert.ok(!JSON.stringify(await daten(s, 'ziele')).includes('230'), 'keine Körperwerte in ziele.json'); await zu(s);
+  });
+  t.test('gute Erholung mit Zielen: „Heute“ zeigt den Testhinweis und stürzt nicht ab', async () => {
+    const a = alles(); a.daten.ziele = { prioritaeten: [], ziele: sechsZiele() };
+    for (let i = 0; i < 60; i++) Object.assign(a.daten.athlytic.tage[plus(TAG, -i)], { erholung: 80, belastung: 3, schlafMin: 480 }); a.daten.training.sport = []; a.daten.plan.spiele = [];
+    const s = await auf(IPHONE, { daten: a.daten, geraet: { dash: { ...dash, einstellungen: { vorlagen: {}, ferien: [] } } } });
+    assert.match(await text(s, '#h-form'), /Guter Tag für deinen Test: Beep-Test/); assert.ok((await text(s, '#h-rat')).length > 0, 'Seite bis unten gezeichnet'); await zu(s);
   });
 });

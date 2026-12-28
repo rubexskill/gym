@@ -2,6 +2,13 @@
 
 Version 8. Bauauftrag (v1), Feedback v2, v3 und v4 (Punkte 1 bis 3), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
 
+## Version 9: Feedback v5, Punkte 2 bis 5
+
+### Ziele (Punkt 2)
+- **Ursache:** Die Datei `gym-daten/ziele.json` gab es nicht. Nie hat jemand ein Ziel angelegt, und der Trainer-Auftrag kann nur vorhandene Ziele ändern. Jetzt liegen die sechs Ziele dort, ohne Werte.
+- Beep-Test, Dunken, Ausdauer, Sprungkraft, Muskeln, Schnelligkeit. Jede Karte öffnet Details, „Ziel und Termin ändern“ setzt Zahl und Datum. Das Dunk-Ziel rechnet die App aus der Reichhöhe, bei Muskeln zählt sie die Sätze.
+- Nebenbei behoben: Mit einem Ziel und guter Erholung wäre „Heute“ seit Version 8 nicht mehr fertig gezeichnet worden.
+
 ## Trainer trägt ein (Version 6)
 - Der Trainer schlägt Tests, Trainings, Hockey und Angaben (Größe, Reichhöhe, Gewicht, Position) direkt unter seiner Antwort vor. „Eintragen“ oder „Nein“, danach steht „vom Trainer“ dabei und „Rückgängig“ geht jederzeit.
 - Unklare Werte lehnt das Werkzeug ab, dann fragt der Trainer nach. Der Prompt bleibt gleich, alles Neue steht in der Anleitung, die der Auftrag jedes Mal liest.

@@ -4,6 +4,7 @@ import { balance, verlauf, stillstand, trend, satzZahl, muskelSaetze, laufMinute
 import { position, SICHTBAR, gefuehl } from './profil.js';
 import { plusTage, montag, tageBis } from './zeit.js';
 import { istBeine, LAUFEINHEITEN } from './planer.js';
+import { ZIELARTEN } from './zielrechnung.js';
 
 /** Was am wichtigsten ist, solange man im Plan nichts anderes sortiert hat. Hockey ist immer der Rahmen. */
 export const PRIORITAETEN = [['ausdauer', 'Ausdauer'], ['sprungkraft', 'Sprungkraft'], ['aussehen', 'Aussehen (Muskeln)']].map(([id, name]) => ({ id: 'standard-' + id, name }));
@@ -68,7 +69,7 @@ export function arbeitenAn({ einheiten, plan, prioritaeten = [], ziele = [], heu
     const zu = u.tausch.find(t => !drin.has(t) && hatBild(t) && uebung(t).gruppe === u.gruppe);
     aus.push({ id: 'steht-' + id, thema: 'aussehen', titel: `${u.name} steht`, text: `Seit ${s} Malen kein neuer Bestwert. Ein neuer Reiz hilft oft.`, muskeln: Object.keys(u.muskeln).filter(m => u.muskeln[m] === 1), uebung: id, vorschlag: zu && { titel: `${uebung(zu).name} statt ${u.name}`, text: 'Für 4–6 Wochen tauschen, danach zurück.', aenderung: [{ op: 'tausch', von: id, zu }] } });
   }
-  const prio = prioritaeten.length ? prioritaeten : PRIORITAETEN, wichtig = t => rang(prio, t) < 3 || ziele.some(z => z.art === t && !z.fertig);
+  const prio = prioritaeten.length ? prioritaeten : PRIORITAETEN, wichtig = t => rang(prio, t) < 3 || ziele.some(z => (ZIELARTEN[z.art]?.thema ?? z.art) === t && !z.fertig);
   // ── Ausdauer
   const laeufe = plan.einheiten.filter(istAusdauer), lauf = plan.einheiten.flatMap(e => e.uebungen.map(x => ({ e, x, u: uebung(x.uebung) }))).filter(y => istLauf(y.u));
   if (wichtig('ausdauer') && !lauf.length) aus.push({ id: 'ausdauer-dazu', thema: 'ausdauer', titel: 'Ausdauer einbauen', text: 'Dein Plan hat noch keinen Lauf. Einmal Intervalle und ein lockerer Lauf, die App legt sie um Hockey herum.', muskeln: [], q: ['helgerud07', 'kunz19'], vorschlag: { titel: 'Intervalle und Dauerlauf dazu', text: 'Zwei Laufeinheiten. In Wochen mit viel Hockey plant die App nur eine.', aenderung: LAUFEINHEITEN.map(neu => ({ op: 'einheit', neu })) } });
