@@ -9,5 +9,8 @@ Muskelkarte, Kopf, Schuhe, Hose, Bewegungen und Geräte sind selbst gerechnet (`
 ## Inter (Schrift, `fonts/inter.woff2`)
 SIL Open Font License 1.1, Volltext in `fonts/LICENSE-Inter.txt`. Quelle: npm `@fontsource-variable/inter` 6.0.0.
 
+## Stimme der Ansagen (`ton/stimme.mp3`)
+Erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0, nur als Werkzeug benutzt, nicht Teil der App) und dem Modell `de_DE-thorsten-medium`. Der Datensatz dahinter, [Thorsten-Voice](https://www.thorsten-voice.de/) von Thorsten Müller, steht unter CC0.
+
 ## Eigener Code aus dem Dashboard
 Grundmodule wie Abgleich, Fenster und Verschlüsselung stammen aus `rubexskill/steuerzentrale`.
