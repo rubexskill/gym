@@ -17,13 +17,13 @@ export const POSITIONEN = {
  */
 export const ROLLEN = {
   halle: {
-    rechts: { name: 'Rechts', text: 'Zu zweit hinten deckst du viel Raum. Außen an der Bande hilft dir die Vorhand, nach innen brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['seitwaerts', 'block', 'abfangen', 'antritt'] },
-    links: { name: 'Links', text: 'Zu zweit hinten deckst du viel Raum. Zur Mitte hilft dir die Vorhand, an der Bande brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['seitwaerts', 'block', 'abfangen', 'antritt'] },
+    rechts: { name: 'Rechts', text: 'Zu zweit hinten deckst du viel Raum. Außen an der Bande hilft dir die Vorhand, nach innen brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['abwehr', 'seitwaerts', 'block', 'abfangen', 'drehen', 'antritt'] },
+    links: { name: 'Links', text: 'Zu zweit hinten deckst du viel Raum. Zur Mitte hilft dir die Vorhand, an der Bande brauchst du die Rückhand. Viele kurze Antritte, bremsen, seitlich mitgehen, flach blocken.', lauf: 'intervalle_15_15', kraft: 'seitspruenge', szenen: ['abwehr', 'seitwaerts', 'block', 'abfangen', 'drehen', 'antritt'] },
   },
   feld: {
-    aussen: { name: 'Außen', text: 'Lange Wege an der Linie: mit nach vorn und bei Ballverlust sofort zurück. Dazu rückwärts stellen und im richtigen Moment stechen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['lauf', 'rueckwaerts', 'stechen', 'fuehren'] },
-    innen: { name: 'Innen', text: 'Du sicherst die Mitte, stellst den Gegner und eröffnest mit Schlag und Schlenzer. Dazu kurze Antritte und hohe Bälle.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['rueckwaerts', 'schlenzer', 'schlag', 'hoch'] },
-    beides: { name: 'Beides', text: 'Außen lange Wege vor und zurück, innen stellen, absichern und lange Bälle spielen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['rueckwaerts', 'lauf', 'schlenzer', 'stechen'] },
+    aussen: { name: 'Außen', text: 'Lange Wege an der Linie: mit nach vorn und bei Ballverlust sofort zurück. Dazu rückwärts stellen und im richtigen Moment stechen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['abwehr', 'rueckwaerts', 'drehen', 'stechen', 'lauf', 'stoppen', 'fuehren'] },
+    innen: { name: 'Innen', text: 'Du sicherst die Mitte, stellst den Gegner und eröffnest mit Schlag und Schlenzer. Dazu kurze Antritte und hohe Bälle.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['abwehr', 'rueckwaerts', 'stoppen', 'pass', 'schlenzer', 'schlag', 'hoch'] },
+    beides: { name: 'Beides', text: 'Außen lange Wege vor und zurück, innen stellen, absichern und lange Bälle spielen.', lauf: 'intervalle_4x4', kraft: 'ausfallschritte', szenen: ['abwehr', 'rueckwaerts', 'drehen', 'stoppen', 'pass', 'schlenzer', 'stechen', 'lauf'] },
   },
 };
 /** November bis Februar wird meist in der Halle gespielt, sonst auf dem Feld (Faustregel). */

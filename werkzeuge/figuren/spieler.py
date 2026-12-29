@@ -29,10 +29,12 @@ _schwung = PchipInterpolator([0, .22, .5, .78, 1], [0, .10, .5, .90, 1])
 
 class Fuss:
     """start = (x, y, Drehung nach außen). schritte = [(ab, an, (x, y, Drehung), Höhe, Ferse beim Abheben), …] in Feldkoordinaten."""
-    def __init__(s, start, schritte=(), ferse=6, art='flach'): s.start, s.sch, s.ferse, s.art = start, sorted(schritte), ferse, art
+    def __init__(s, start, schritte=(), ferse=6, art='flach'):
+        s.fb = bahn(ferse) if isinstance(ferse, list) else None    # Ferse eines stehenden Fußes darf sich über die Zeit heben (Ausfallschritt)
+        s.start, s.sch, s.ferse, s.art = start, sorted(schritte), ferse, art
     def bei(s, t, D):
         """(Ballen x, y), Höhe, Drehung, Ferse hoch in Grad. Schritte dürfen über das Ende der Runde hinausgehen."""
-        if not s.sch: return v(s.start[:2], float), 0., s.start[2], s.ferse, 1.
+        if not s.sch: return v(s.start[:2], float), 0., s.start[2], s.fb(t % 1) if s.fb else s.ferse, 1.
         folge = [(ab + m, an + m, v([*(v(z[:2], float) + m * D), z[2]]), *r) for m in (-2, -1, 0, 1) for ab, an, z, *r in s.sch]
         i = max(k for k, f in enumerate(folge) if f[0] <= t); ab, an, z, hoch, fe = folge[i]; vor = folge[i - 1][2]
         if t < an:
@@ -88,12 +90,15 @@ class Spieler(Haltung):
         s.setze(l, dreh(echt, np.degrees(tw) * .55) @ R2, s.p[sk.i[l]]); s.setze(h, Rh, en); s.finger(se, faust, Rh); s.mitte = getattr(s, 'mitte', {}); s.mitte[se] = en + f * (H['lang'] * .93) + p * .026; return s
 
 # ── Szene ─────────────────────────────────────────────────
-STANDARD = dict(neigung=0, drehung=0, kipp=0, rund=0, twist=0, seit=0, haken=(0, -1, 0), boden=1., rechts=.34, links=.045, el=(.80, -.10, -.75), er=(-.75, .55, -.45), rolle=0, kraft=.5, knie_l=(.22, -1, 0), knie_r=(-.22, -1, 0), frei=0., frei_ort=(-.30, -.22, -.18), blick_menge=1., sicht=(0, -2.4, .5), fest_r=1.)
+STANDARD = dict(neigung=0, drehung=0, kipp=0, rund=0, twist=0, seit=0, haken=(0, -1, 0), boden=1., rechts=.34, links=.045, el=(.80, -.10, -.75), er=(-.75, .55, -.45), rolle=0, kraft=.5, knie_l=(.22, -1, 0), knie_r=(-.22, -1, 0), frei=0., frei_ort=(-.30, -.22, -.18), blick_menge=1., sicht=(0, -2.4, .5), fest_r=1., knie_mit=0.)
 class Szene:
-    def __init__(s, id, dauer, az, hoch, L, R, D=(0, 0), weg=None, ball=None, blick='ball', linien=None, zoom=1., mitte=None, **k):
-        s.id, s.dauer, s.az, s.hoch, s.L, s.R, s.D, s.ball, s.blick, s.linien, s.zoom, s.fest_mitte = id, dauer, az, hoch, L, R, v(D, float), ball, blick, linien, zoom, mitte; s.n = round(dauer * FPS)
+    def __init__(s, id, dauer, az, hoch, L, R, D=(0, 0), weg=None, ball=None, blick='ball', linien=None, zoom=1., mitte=None, soll=(), **k):
+        s.id, s.dauer, s.az, s.hoch, s.L, s.R, s.D, s.ball, s.blick, s.linien, s.zoom, s.fest_mitte = id, dauer, az, hoch, L, R, v(D, float), ball, blick, linien, zoom, mitte; s.soll = soll; s.n = round(dauer * FPS)
         s.weg = weg or (lambda t: s.D * t); s.k = {**STANDARD, **k}; s.b = {a: bahn(b) for a, b in s.k.items()}; s.gib = None
     def wert(s, n, t): return s.b[n](t)
+    def knie(s, se, t):
+        """Wohin das Knie zeigt. knie_mit: dreht sich mit dem Körper (Wende)."""
+        p = s.wert('knie_' + se, t); return dreh(Z, float(s.wert('drehung', t))) @ p if s.wert('knie_mit', t) else p
     def rumpf(s, sk, t, x=None):
         g = {n: s.wert(n, t) for n in ('becken', 'neigung', 'drehung', 'kipp', 'rund', 'twist', 'seit')}
         if x is not None: g['becken'] = g['becken'] + x[0:3]; g.update({n: g[n] + x[j] for n, j in (('neigung', 3), ('rund', 4), ('twist', 5), ('seit', 6))})
@@ -115,7 +120,7 @@ class Szene:
                 s._zwei(T, 'arm_' + se, o, hg, .265, .278, pol); q_ = ein(T[f'arm_{se}_2'][1] - T[f'arm_{se}_2'][0])
             T['weit_' + se] = np.linalg.norm(hg - o)
             if fr < .5 or se == 'l': T['dreh_' + se] = s._handdrehung(sk, se, T, S[1], S[3] * (s.wert('fest_r', t) if se == 'r' else 1), s.wert('rolle', t) if se == 'l' else 0)
-            s._zwei(T, 'bein_' + se, P('thigh_' + se), fe[se], .437, .462, s.wert('knie_' + se, t))
+            s._zwei(T, 'bein_' + se, P('thigh_' + se), fe[se], .437, .462, s.knie(se, t))
         T['rumpf'] = (P('spine_01') + h.brust @ v([0, -.02, .02]), P('spine_03') + h.brust @ v([0, -.02, .16])); k = P('head') + h.brust @ v([0, -.04, .07]); T['kopf'] = (k, k + h.brust @ v([0, 0, .04])); T['stock'] = (S[0] - S[1] * LANG, S[0]); T['h'] = h; T['S'] = S; return T
     @staticmethod
     def _handdrehung(sk, se, T, d, fl, rolle):
@@ -164,12 +169,12 @@ class Szene:
         k, d, w, n, _ = s.stock(t, s.x_(t)); p = k + n * (DICKE + BALL) + (w * HAKEN * .7 if hoch is None else -d * hoch); return p
     def bild(s, sk, i):
         t = i / s.n; x = s.E[i]; h = s.rumpf(sk, t, x); S = s.stock(t, x); k, d, w, n, r = S; o = k - d * LANG; versatz = v([*s.weg(t), 0])
-        for se, F in (('l', s.L), ('r', s.R)): p, ho, aus, fe, steht = F.bei(t, s.D); h.fuss(se, p - versatz[:2], ho, aus, fe, s.wert('knie_' + se, t)); h.steht = {**getattr(h, 'steht', {}), se: steht}
+        for se, F in (('l', s.L), ('r', s.R)): p, ho, aus, fe, steht = F.bei(t, s.D); h.fuss(se, p - versatz[:2], ho, aus, fe, s.knie(se, t)); h.steht = {**getattr(h, 'steht', {}), se: steht}
         ball = v(s.ball(t), float) if s.ball else None
         h.schaue(s.sehe[i], s.wert('blick_menge', t))
         gl, gr = s.griffe(S); fr = s.wert('frei', t); po = lambda se, z, w: dreh(z - h.p[sk.i['upperarm_' + se]], w) @ dreh(Z, s.wert('drehung', t) + s.wert('twist', t)) @ ein(s.wert('e' + se, t)); h.greif('l', gl, d, po('l', gl, x[10]), s.wert('rolle', t), flaeche=n)
         if fr > 0:    # rechte Hand hat losgelassen
-            q = h.p[sk.i['upperarm_r']] + h.brust @ s.wert('frei_ort', t); g = gr * (1 - fr) + q * fr; a = ein(d * (1 - fr) + v([.1, -.8, .5]) * fr)
+            q = h.p[sk.i['upperarm_r']] + h.brust @ s.wert('frei_ort', t); g = gr * (1 - fr) + q * fr; a = ein(d * (1 - fr) + h.brust @ v([0, -1., .2]) * fr)
             h.greif('r', g, a, po('r', g, x[11]), 0, 1 - .65 * fr, flaeche=n * (1 - fr) * s.wert('fest_r', t))
         else: h.greif('r', gr, d, po('r', gr, x[11]), flaeche=n * s.wert('fest_r', t))
         h.fr = fr; h.faust = (1., 1 - .65 * fr); h.S = (k, d, w, n); h.griff = (gl, gr); h.ball = ball; return h

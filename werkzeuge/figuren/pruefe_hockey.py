@@ -13,6 +13,13 @@ def teile(h, sk):
     for se in 'lr': aus['oberarm_' + se] = (P('upperarm_' + se), P('lowerarm_' + se)); aus['unterarm_' + se] = (P('lowerarm_' + se), P('hand_' + se)); aus['schenkel_' + se] = (P('thigh_' + se), P('calf_' + se)); aus['wade_' + se] = (P('calf_' + se), P('foot_' + se))
     v0 = P('spine_01'); aus['rumpf'] = (v0 + h.brust @ v([0, -.02, .02]), P('spine_03') + h.brust @ v([0, -.02, .16])); aus['kopf'] = (h.ort('head', sk['head'] + v([0, -.02, .05])), h.ort('head', sk['head'] + v([0, -.02, .10]))); return aus
 PAARE = [(a, b) for se, an in (('l', 'r'), ('r', 'l')) for a, b in [(f'unterarm_{se}', 'rumpf'), (f'unterarm_{se}', f'schenkel_{se}'), (f'unterarm_{se}', f'schenkel_{an}'), (f'oberarm_{se}', f'schenkel_{se}'), (f'unterarm_{se}', f'wade_{an}'), (f'unterarm_{se}', f'wade_{se}'), (f'unterarm_{se}', 'kopf'), (f'oberarm_{se}', 'kopf')]] + [('unterarm_l', 'unterarm_r'), ('schenkel_l', 'wade_r'), ('schenkel_r', 'wade_l'), ('wade_l', 'wade_r'), ('unterarm_l', 'oberarm_r'), ('unterarm_r', 'oberarm_l')]
+def winkel(S, h, sk):
+    """Was man an einer Vorlage abliest: Beugung in Knie und Hüfte, Rumpfneigung, Schläger zum Boden, Höhe der Hände."""
+    P = lambda n: h.p[sk.i[n]]; beugung = lambda a, b, c: float(np.degrees(np.arccos(np.clip(ein(b - a) @ ein(c - b), -1, 1)))); rumpf = ein(P('spine_03') - P('spine_01')); k, d, w, n = h.S; m = {}
+    for se in 'lr':
+        m['knie_' + se] = beugung(P('thigh_' + se), P('calf_' + se), P('foot_' + se)); m['huefte_' + se] = float(np.degrees(np.arccos(np.clip(-rumpf @ ein(P('calf_' + se) - P('thigh_' + se)), -1, 1)))); m['hand_' + se] = 100 * float(h.mitte[se][2]); m['fuss_' + se] = P('foot_' + se)
+    m['rumpf'] = float(np.degrees(np.arccos(np.clip(rumpf[2], -1, 1)))); m['schlaeger'] = float(np.degrees(np.arcsin(np.clip(-d[2], -1, 1)))); m['becken'] = 100 * float(P('pelvis')[2]); m['schritt'] = 100 * float(np.linalg.norm((P('foot_l') - P('foot_r'))[:2])); m['vorfuss'] = 100 * float(P('foot_r')[1] - P('foot_l')[1])
+    return {a: b for a, b in m.items() if not a.startswith('fuss')}
 def pruefe(S, sk):
     F = [S.bild(sk, i) for i in range(S.n)]; m = {}
     def merk(n, w, i, groesser=True):
@@ -46,4 +53,8 @@ if __name__ == '__main__':
         for n, (w, i) in m.items():
             g = next((g for g in GRENZEN if g[0] in n), None); f = g and (w > g[1] if g[2] else w < g[1]); schlecht += bool(f)
             if f or alles: print('  ', '✗' if f else ' ', n, w, f'(Bild {i})')
+        # Vorlage: zu bestimmten Zeitpunkten müssen die abgelesenen Winkel stimmen
+        for t, soll in S.soll:
+            i = round(t * S.n) % S.n; m = winkel(S, S.bild(sk, i), sk); daneben = {a: (round(m[a]), b) for a, b in soll.items() if not b[0] <= m[a] <= b[1]}; schlecht += len(daneben)
+            if daneben or alles: print(f"   {'✗' if daneben else ' '} Vorlage t={t}: " + ', '.join(f'{a} {round(m[a])} (soll {b[0]}…{b[1]})' for a, b in soll.items() if alles or a in daneben))
     print('alles gut' if not schlecht else f'{schlecht} Auffälligkeiten'); sys.exit(bool(schlecht))

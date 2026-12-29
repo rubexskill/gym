@@ -1,5 +1,5 @@
 // Service Worker: Die App startet und läuft komplett offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 9;
+const VERSION = 10;
 const CACHE = `gym-v${VERSION}`, BILDER = 'gym-bilder-v1';
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

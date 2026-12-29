@@ -66,7 +66,7 @@ const KNOCHEN = 64, GRUPPEN = 21;
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aOrt; layout(location=1) in vec4 aNormale; layout(location=2) in vec4 aWert; layout(location=3) in vec4 aWert2; layout(location=4) in uvec4 aKnochen; layout(location=5) in vec4 aGewicht;
-uniform vec4 uK[${KNOCHEN * 3}]; uniform mat4 uSicht; uniform vec4 uGlut[${GRUPPEN}]; uniform int uFlach; uniform float uBeide[${GRUPPEN}];
+uniform vec4 uK[${KNOCHEN * 3}]; uniform mat4 uSicht; uniform vec4 uGlut[${GRUPPEN}]; uniform highp int uFlach; uniform float uBeide[${GRUPPEN}];
 out vec3 vRuhe; out float vBeide; out vec3 vOrt, vN; out vec4 vGlut; out vec3 vRand; flat out ivec2 vArt; out float vTief;
 void main(){
   vec4 r0=vec4(0.),r1=vec4(0.),r2=vec4(0.);
@@ -95,7 +95,7 @@ vec3 beleuchte(vec3 grund, vec3 n, vec3 v, float glanz, float menge, float offen
 vec3 ton(vec3 x){ x*=.92; x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); return pow(clamp(x,0.,1.),vec3(1./2.2)); }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vRuhe; in float vBeide; in vec3 vOrt, vN; in vec4 vGlut; in vec3 vRand; flat in ivec2 vArt; in float vTief; uniform int uFlach; uniform float uPuls; uniform float uWahl; uniform int uGewaehlt; out vec4 aus;
+in vec3 vRuhe; in float vBeide; in vec3 vOrt, vN; in vec4 vGlut; in vec3 vRand; flat in ivec2 vArt; in float vTief; uniform highp int uFlach; uniform float uPuls; uniform float uWahl; uniform int uGewaehlt; out vec4 aus;
 ${LICHT}
 void main(){
   if(uFlach==1){aus=vec4(0.,0.,0.,1.);return;}

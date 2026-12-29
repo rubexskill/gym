@@ -1,6 +1,24 @@
 # Fortschritt Gym-App
 
-Version 9. Bauauftrag (v1), Feedback v2, v3, v4 (Punkte 1 bis 3) und v5 (Punkte 2 bis 5, die Hockey-Animationen kommen später), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 10. Bauauftrag (v1), Feedback v2, v3, v4 (Punkte 1 bis 3) und v5 (alle Punkte), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Version 10: Hockey-Animationen neu (Feedback v5, Punkt 1)
+
+Vorher recherchiert: Trainertexte, Standbilder aus Coaching-Videos, Bewegungsstudien. Winkel, Takt und Quellen stehen in `werkzeuge/figuren/VORLAGEN.md`. Die Gradzahlen sind zum großen Teil **an Standbildern geschätzt**, nur wenige stammen aus Studien. Ganze Videos ansehen ging nicht.
+
+- **Block neu:** vorher hockte die Figur und der Schläger hing schräg. Jetzt tiefer Ausfallschritt mit links, Schläger flach am Boden quer zum Ball, beide Hände weit auseinander, der Ball bleibt daran liegen. Das hintere Knie bleibt knapp über dem Boden (in der Halle darf man mit dem Knie am Boden nicht spielen).
+- **Vier neue Bewegungen:** Abwehrhaltung, Drehen (vom Rückwärtslaufen in den Sprint und zurück), Schiebepass, Pass stoppen. Zusammen jetzt 15.
+- **Überarbeitet:** Stechen (längerer Schritt, Arm gestreckt, rechte Hand lässt los) und Schlag (tiefer, größerer Schritt).
+- **Neu zugeordnet:** Goblet Squat und Plank → Abwehrhaltung, Ausfallschritte und Medizinball-Wurf → Schiebepass, Seitsprünge und Russian Twist → Drehen, Hammercurls → Stoppen. Unter Plan → deine Position stehen die neuen Bewegungen mit drin.
+- **Geprüft:** jede Szene Bild für Bild (Hände am Schläger, Handgelenke, nichts durch den Körper, Füße rutschen nicht, nichts zuckt, Winkel wie in der Vorlage) und auf Bildschirmfotos angesehen.
+- **Nebenbei behoben:** In WebKit ließ sich die 3D-Figur im Test nicht zeichnen (eine Shader-Angabe passte nicht zusammen). Auf dem iPhone lief sie offenbar trotzdem, jetzt ist es sauber.
+
+### Bitte auf dem iPhone prüfen
+1. App einmal ganz schließen und neu öffnen; unten in den Einstellungen sollte Version 10 stehen.
+2. Bankdrücken → „Fürs Hockey“: Sieht das für dich wie ein echter Vorhand-Block aus? Mit dem Finger drehen und von der Seite ansehen.
+3. Goblet Squat (Abwehrhaltung), Seitsprünge (Drehen), Ausfallschritte (Schiebepass), Hammercurls (Stoppen): stimmt die Haltung so, wie du sie vom Training kennst?
+4. Dips (Stechen) und Russian Twist (Drehen): flüssig, ohne Zucken?
+5. Fehlt dir ein Moment aus dem Spiel (z. B. Block mit der Rückhand)?
 
 ## Version 9: Feedback v5, Punkte 2 bis 5
 
@@ -78,7 +96,7 @@ Getestet ist in WebKit mit iPhone-Maßen als Home-Bildschirm-App, aber nicht auf
 **Auf echten Geräten prüfen:** Hockey-Bewegungen flüssig? Text am iPad links ganz da? Trägt sich ein Lauf nach dem Kurzbefehl selbst ein? Zählt Hockey, das als Lauf aufgezeichnet wurde, als Hockey?
 
 ## Fürs Hockey (Version 4)
-- **Elf echte Bewegungen eines Verteidigers** statt einer Pose: Block, hoher Ball, Pass abfangen, Schlenzer, Schlag, Stechen, Ball führen, Antritt, seitlich mitgehen, rückwärts stellen, zurücklaufen. Alle laufen als Schleife.
+- **Elf echte Bewegungen eines Verteidigers** (seit Version 10 sind es 15) statt einer Pose: Block, hoher Ball, Pass abfangen, Schlenzer, Schlag, Stechen, Ball führen, Antritt, seitlich mitgehen, rückwärts stellen, zurücklaufen. Alle laufen als Schleife.
 - **Passend zur Übung:** Bankdrücken zeigt den Block, Schulterdrücken den hohen Ball, Rudern den Schlenzer, Kniebeugen den Antritt, Ausfallschritte das Rückwärtslaufen. Jede Übung hat ihren eigenen Satz.
 - **Kein Reiter, wo nichts passt:** Fliegende am Kabel, Hampelmann, Armkreisen, Katze-Kuh, Radfahren, Band auseinanderziehen, Beinpendel und eigene Übungen.
 - **Farben:** grün mit blauen Streifen = hier trainiert und im Hockey gebraucht, grün = nur hier trainiert, blau = arbeitet im Hockey mit.

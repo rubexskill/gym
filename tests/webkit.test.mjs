@@ -1,5 +1,7 @@
 // iPhone in WebKit als App vom Home-Bildschirm (braucht WebKitWebDriver und Xvfb, sonst übersprungen).
 import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import { starte, VERFUEGBAR } from './webkit.mjs';
 import { alles, sechsZiele, uhrLaeufe, TAG, plus, dash } from './platzhalter.mjs';
@@ -62,6 +64,28 @@ test('WebKit: Läufe mit Details, Diagrammen und Weg zum Beep-Ziel', { skip: !VE
     await t.tipp('#f-laeufe [data-was=beepweg]'); assert.match(await t.sichtbar('.blatt'), /Level 11/); if (bild) await t.bild(bild + '/wk_beep.png'); await zu();
     await t.tipp('#f-laeufe [data-was=spiele]'); assert.match(await t.sichtbar('.blatt'), /Alle Spiele/); if (bild) await t.bild(bild + '/wk_spiele.png'); await zu();
     assert.equal(await t.js('return document.documentElement.scrollWidth <= window.innerWidth'), true, 'nichts ragt seitlich raus');
+    assert.deepEqual(await t.fehler(), []);
+  } finally { await t.zu(); }
+});
+
+test('WebKit: „Fürs Hockey“ zeigt in 3D die neuen Bewegungen, sie laufen und der Satz passt', { skip: !VERFUEGBAR, timeout: 150e3 }, async () => {
+  const t = await starte(), d = daten(); delete d.geraet.kein3d;
+  try {
+    await t.fahre(d);
+    for (const [uebung, name] of [['bankdruecken', 'Block mit beiden Händen'], ['goblet_squat', 'Abwehrhaltung'], ['ausfallschritte', 'Schiebepass'], ['seitspruenge', 'Drehen und mitsprinten'], ['hammercurls', 'Pass stoppen']]) {
+      await t.js('return import("./js/uebungsblatt.js").then(m => { window.__blatt = m.zeigeUebung(arguments[0]); return true; })', uebung);
+      await t.warte(600); await t.tipp('.blatt [data-feld="1"]'); await t.warte(3500);
+      assert.match(await t.sichtbar('.blatt .feldsatz'), new RegExp(name), uebung);
+      assert.equal(await t.js('return !!document.querySelector(".blatt .vorfuehrung.drei canvas")'), true, uebung + ': 3D');
+      // Zwei Bildschirmfotos nacheinander: die Figur muss sich bewegt haben (ein WebGL-Canvas lässt sich selbst nicht auslesen)
+      const foto = async n => { const f = `${os.tmpdir()}/wk_${uebung}_${n}.png`; await t.bild(f); return fs.readFileSync(f).toString('base64'); }, eins = await foto(1); await t.warte(600); assert.notEqual(await foto(2), eins, uebung + ' bewegt sich');
+      assert.equal(await t.js('const b = document.querySelector(".blatt"); return b.scrollWidth <= b.clientWidth'), true, uebung + ': nichts ragt seitlich raus');
+      if (bild) await t.bild(bild + '/wk_hockey_' + uebung + '.png');
+      await t.js('window.__blatt.zu(); return true'); await t.warte(500);
+    }
+    // Dasselbe mitten im Training, über den Knopf „Hockey“ (heute steht Ziehen an, erste Übung Klimmzüge)
+    await t.tipp('[data-akt=los]'); await t.tipp('[data-akt=ehAufEnde]'); await t.tipp('[data-akt=ehFeld]'); await t.warte(3000);
+    assert.match(await t.sichtbar('.hockeysatz'), /Schlenzer/); if (bild) await t.bild(bild + '/wk_hockey_training.png');
     assert.deepEqual(await t.fehler(), []);
   } finally { await t.zu(); }
 });
