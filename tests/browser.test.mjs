@@ -286,7 +286,7 @@ gruppe('Hockey', async t => {
     });
   t.test('Verteidiger: Rolle wählen, Bewegung ansehen, steht im Plan', async () => {
     const s = await auf(IPHONE); await k(s, '#leiste [data-wert=plan]'); await k(s, '[data-akt=position]'); if (!(await text(s, '[data-rolle]'))) await k(s, '[data-pos=abwehr]'); await k(s, '[data-wo=halle][data-rolle=rechts]'); await k(s, '[data-wo=feld][data-rolle=aussen]');
-    const r = (await daten(s, 'plan')).regeln; assert.deepEqual([r.position, r.halleRolle, r.feldRolle], ['abwehr', 'rechts', 'aussen']); await k(s, '[data-szene=rueckwaerts]'); assert.match(await text(s, '.blatt'), /Rückwärts stellen/); assert.match(await text(s, '.blatt'), /Ausfallschritte/); await k(s, '.blatt [data-zu]'); await k(s, '.blatt [data-zu]'); assert.match(await text(s, '.posknopf'), /Verteidiger, Feld außen/); await zu(s);
+    const r = (await daten(s, 'plan')).regeln; assert.deepEqual([r.position, r.halleRolle, r.feldRolle], ['abwehr', 'rechts', 'aussen']); await k(s, '[data-szene=rueckwaerts]'); assert.match(await text(s, '.blatt'), /Rückwärts stellen/); assert.match(await text(s, '.blatt'), /Beinstrecker/); await k(s, '.blatt [data-zu]'); await k(s, '.blatt [data-zu]'); assert.match(await text(s, '.posknopf'), /Verteidiger, Feld außen/); await zu(s);
   });
   t.test('kein Reiter, wo nichts passt; jede Übung zeigt ihre eigene Bewegung', async () => {
     const s = await auf(); const l = await s.evaluate(async () => { const m = await import('/js/uebungsblatt.js'), aus = {}; for (const id of ['kabelfliegende', 'bankdruecken', 'schulterdruecken', 'rudern', 'seitheben', 'ausfallschritte']) { const b = m.zeigeUebung(id); aus[id] = !!b.el.querySelector('[data-feld="1"]'); b.el.querySelector('[data-feld="1"]')?.click(); aus[id + '!'] = b.el.querySelector('.feldsatz b')?.textContent ?? ''; b.zu(); } return aus; });
@@ -484,5 +484,77 @@ gruppe('Antippen', async t => {
     await k(s, '#leiste [data-wert=fortschritt]'); stumm.push(...await alleAntippen(s, '#fortschritt'));
     await k(s, '#leiste [data-wert=plan]'); stumm.push(...await alleAntippen(s, '#plan'));
     assert.deepEqual(stumm, []); await zu(s);
+  });
+});
+
+// ── Sprach-Trainer ────────────────────────────────────────
+const spur = s => s.evaluate(async () => { const x = (await import('./js/ansage.js')).spion(); return x && { ...x, gesagt: (x.gesagt ?? []).map(g => ({ t: g.t, sag: g.sag.join(' ') })) }; });
+const ton = (s, was, warte = 500) => s.evaluate(async q => { const m = await import('./js/ansage.js'); return m[q[0]](...q.slice(1)); }, was).then(() => w(s, 100, warte));
+const bisSpur = async (s, f) => { let x; for (let i = 0; i < 40; i++) { x = await spur(s); if (x && f(x)) return x; await w(s, 100, 150); } assert.fail('Spur kam nicht: ' + JSON.stringify(x && { titel: x.titel, laeuft: x.laeuft, fehlt: x.fehlt, stelle: x.stelle })); };
+const zumLauf = async geraet => { const a = push(); a.daten.plan.tage[0].einheit = 'intervalle'; const s = await auf(IPHONE, { ...a, geraet }); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); return s; };
+const zumKraft = async geraet => { const s = await auf(IPHONE, { ...push(), geraet }); await k(s, '[data-akt=los]'); await k(s, '[data-akt=ehAufEnde]'); return s; };
+
+test.describe('Sprach-Trainer', () => {
+  test('Intervalle: Spur über die Musik, Uhr und Ton laufen zusammen, Überspringen und Anhalten', async () => {
+    const s = await zumLauf();
+    assert.match(await text(s, '.eh-fuss'), /Die Stimme sagt jeden Wechsel an/);
+    await k(s, '[data-akt=ehUhr]', 100);
+    let x = await bisSpur(s, x => x.laeuft && x.stelle > .3);
+    assert.equal(x.schloss, false); assert.equal(x.fehlt, false);
+    assert.deepEqual(x.gesagt.slice(0, 2).map(g => g.sag), ['start_in_10', 'schnell_fuer z4 minuten']);
+    await k(s, '[data-akt=ehUhrVor]', 100);
+    await bisSpur(s, x => x.stelle >= 9.9 && x.laeuft);
+    await k(s, '[data-akt=ehUhrHalt]', 100); assert.equal((await spur(s)).laeuft, false);
+    await k(s, '[data-akt=ehUhrHalt]', 100); await bisSpur(s, x => x.laeuft);
+    await k(s, '[data-akt=ehUhrEnde]', 300); assert.equal(await spur(s), null, 'Beenden stoppt den Ton');
+    await zu(s);
+  });
+  test('Krafttraining: nach dem Satz läuft die Pausen-Spur, +30 s baut sie neu, Überspringen beendet sie', async () => {
+    const s = await zumKraft({ ansagenSchloss: true });
+    await k(s, '[data-akt=ehSatzFertig]', 300);
+    let x = await bisSpur(s, x => x.laeuft);
+    assert.equal(x.schloss, false, 'im Krafttraining pausiert die Musik nie');
+    assert.equal(x.gesagt[0].sag, 'noch10'); assert.match(x.gesagt[1].sag, /^naechster_satz u_bankdruecken z\d+ kilo z\d+ wdh$/);
+    const vorher = x.gesagt[1].t;
+    await k(s, '[data-akt=ehPlus30]', 300);
+    x = await bisSpur(s, x => x.laeuft && x.gesagt[1]?.t === vorher + 30);
+    await k(s, '[data-akt=ehPauseWeg]', 300); assert.equal(await spur(s), null);
+    await zu(s);
+  });
+  test('Ansagen aus: es bleibt still, die Uhr läuft wie vorher', async () => {
+    const s = await zumLauf({ ansagen: false });
+    assert.match(await text(s, '.eh-fuss'), /Piept bei jedem Wechsel/);
+    await k(s, '[data-akt=ehUhr]', 100); await w(s, 2000, 500); assert.equal(await spur(s), null);
+    await zu(s);
+  });
+  test('Beep-Test: erklären, laufen, stoppen, bestätigen, als Test eintragen', async () => {
+    const s = await auf();
+    await s.evaluate(async () => (await import('./js/beeptest.js')).beepTest()); await w(s, 500);
+    assert.match(await text(s, '.beepblatt'), /20 Meter abmessen.*Handballfeld/);
+    await k(s, '.beepblatt [data-los]', 100);
+    const x = await bisSpur(s, x => x.laeuft && x.stelle > .3);
+    assert.equal(x.gesagt[0].sag, 'test_in_10');
+    await ton(s, ['weiter', 150]);
+    assert.match(await text(s, '.beeplauf'), /Stufe\s*3.*Bahn 3 von 8.*9,5 km\/h/s);
+    await k(s, '.beepblatt [data-raus]', 300); assert.match(await text(s, '.menue'), /noch nicht eingetragen/);
+    await s.evaluate(() => [...document.querySelectorAll('.menue button')].find(b => /Zurück/.test(b.textContent)).click()); await w(s, 500);
+    await k(s, '.beepblatt [data-stopp]', 400);
+    assert.match(await text(s, '.gross-zahl'), /Stufe 3, Bahn 1/, 'vorgeschlagen ist eine Bahn weniger als die letzte fertige');
+    assert.equal((await daten(s, 'training')).tests.length, 3, 'ohne Bestätigung nichts eingetragen');
+    await k(s, '.beepblatt [data-r="1"]', 300); await k(s, '.beepblatt [data-ein]', 500);
+    const t = (await daten(s, 'training')).tests.at(-1);
+    assert.deepEqual([t.name, t.wert, t.einheit, t.notiz, t.datum], ['Beep-Test', 3.3, 'Level', 'Stufe 3, Bahn 2', TAG]);
+    await zu(s);
+  });
+  test('Einstellungen: aus, wenig oder mehr, Lautstärke, Modus; Ton testen', async () => {
+    const s = await auf();
+    await s.evaluate(async () => (await import('./js/akt.js')).aktionen.einstellungen()); await w(s, 600);
+    await k(s, '[data-ans="ansagenMehr:ja"]'); await k(s, '[data-ans="ansagenLaut:leise"]'); await k(s, '[data-ans="ansagenSchloss:ja"]');
+    const g = n => s.evaluate(n => JSON.parse(localStorage.getItem('gym.geraet.' + n)), n);
+    assert.deepEqual([await g('ansagenMehr'), await g('ansagenLaut'), await g('ansagenSchloss')], [true, 'leise', true]);
+    await k(s, '[data-anstest]', 100); const x = await bisSpur(s, x => x.gesagt[0]?.sag === 'test_ton'); assert.equal(x.schloss, true);
+    await s.evaluate(() => [...document.querySelectorAll('input[name=ansagen]')].at(-1).click()); await w(s, 400);
+    assert.equal(await g('ansagen'), false); assert.equal(await s.evaluate(() => document.querySelectorAll('[data-anstest]').length), 0);
+    await zu(s);
   });
 });

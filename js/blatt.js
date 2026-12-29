@@ -39,7 +39,7 @@ const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280, AUF_MS = 520;   // diese
  * `dateien`: bei Änderungen daran passiert das von selbst. `kopf`: Knopf oben links. `abbruch`: links „Abbrechen“,
  * rechts nur, was in `rechts` steht. `geaendert()`: true = beim Herunterziehen erst nachfragen.
  */
-export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rechts, dateien = [], beimZu, geaendert }) {
+export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rechts, dateien = [], beimZu, geaendert, frage = { titel: 'Änderungen nicht gesichert', weiter: 'Weiter bearbeiten', weg: 'Verwerfen' } }) {
   const vorher = document.activeElement;
   const s = document.createElement('div');
   s.className = 'schleier';
@@ -70,7 +70,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
     beiseite() {
       if (!geaendert?.()) return b.zu();
       const r = el.getBoundingClientRect();
-      menue(r.left + r.width / 2 - 120, r.top + 70, 'Änderungen nicht gesichert', [{ text: 'Weiter bearbeiten', tu() {} }, { text: 'Verwerfen', rot: true, tu: () => b.zu() }]);
+      menue(r.left + r.width / 2 - 120, r.top + 70, frage.titel, [{ text: frage.weiter, tu() {} }, { text: frage.weg, rot: true, tu: () => b.zu() }]);
     },
   };
   const ab = beiAenderung(n => { if (dateien.includes(n)) b.sanft(); });

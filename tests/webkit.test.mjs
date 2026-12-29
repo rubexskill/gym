@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import assert from 'node:assert/strict';
+import { spawn, execSync } from 'node:child_process';
 import { starte, VERFUEGBAR } from './webkit.mjs';
 import { alles, sechsZiele, uhrLaeufe, TAG, plus, dash } from './platzhalter.mjs';
 
@@ -88,4 +89,86 @@ test('WebKit: „Fürs Hockey“ zeigt in 3D die neuen Bewegungen, sie laufen un
     assert.match(await t.sichtbar('.hockeysatz'), /Schlenzer/); if (bild) await t.bild(bild + '/wk_hockey_training.png');
     assert.deepEqual(await t.fehler(), []);
   } finally { await t.zu(); }
+});
+
+// ── Sprach-Trainer ────────────────────────────────────────
+const da = p => { try { execSync(`command -v ${p}`, { stdio: 'ignore' }); return true; } catch { return false; } };
+/** Stumme Tonausgabe, deren Klang man mitschneiden kann (PulseAudio mit „Null“-Lautsprecher). */
+function lautsprecher() {
+  if (!da('pulseaudio') || !da('parec')) return null;
+  process.env.XDG_RUNTIME_DIR = fs.mkdtempSync(os.tmpdir() + '/gym-ton-');
+  execSync('pulseaudio --start --exit-idle-time=-1 -n --load="module-null-sink sink_name=aus" --load=module-native-protocol-unix', { stdio: 'ignore' });
+  return {
+    aufnehmen(datei) { const p = spawn('parec', ['-d', 'aus.monitor', '--format=s16le', '--rate=16000', '--channels=1', '--latency-msec=20', datei], { stdio: 'ignore' }); return () => { p.kill(); const b = fs.readFileSync(datei); return new Int16Array(b.buffer, b.byteOffset, b.length >> 1); }; },
+    zu() { try { execSync('pulseaudio --kill', { stdio: 'ignore' }); } catch { /* schon weg */ } },
+  };
+}
+/** Wann setzt in der Aufnahme nach einer Stille etwas ein (Sekunden)? */
+function einsaetze(pcm) {
+  const aus = []; let still = 1e9;
+  for (let i = 0; i + 80 <= pcm.length; i += 80) { let m = 0; for (let k = i; k < i + 80; k++) m = Math.max(m, Math.abs(pcm[k])); if (m > 500) { if (still >= 16) aus.push(i / 16000); still = 0; } else still++; }
+  return aus;
+}
+const lade = t => t.js('import("./js/ansage.js").then(m => window.__ton = m)');
+const spur = t => t.js('const x = window.__ton?.spion(); return x && { titel: x.titel, laeuft: x.laeuft, fehlt: x.fehlt, stelle: x.stelle, schloss: x.schloss }');
+const bisTon = async t => { for (let i = 0; i < 60; i++) { const x = await spur(t); if (x?.laeuft && x.stelle > .2) return x; await t.warte(200); } assert.fail('kein Ton: ' + JSON.stringify(await spur(t))); };
+
+test('WebKit: Beep-Test mit dem Finger starten, die hörbaren Pieptöne liegen auf ±0,2 s richtig', { skip: !VERFUEGBAR, timeout: 100e3 }, async () => {
+  const box = lautsprecher(), t = await starte();
+  try {
+    await t.fahre(daten()); await lade(t);
+    await t.tipp('#leiste [data-wert=fortschritt]'); await t.tipp('.zielkarte[data-id=ziel-beep]'); await t.tipp('.blatt [data-akt=beeptest]');
+    if (bild) await t.bild(bild + '/wk_beep_vor.png');
+    const stopp = box?.aufnehmen(process.env.XDG_RUNTIME_DIR + '/beep.raw');
+    await t.tipp('.beepblatt [data-los]'); const a = await bisTon(t), uhrA = Date.now(); assert.equal(a.fehlt, false);
+    await t.warte(29000); const b = await spur(t);
+    assert.ok(Math.abs((b.stelle - a.stelle) - (Date.now() - uhrA) / 1000) < .3, 'die Spur läuft so schnell wie die Uhr');
+    assert.match(await t.sichtbar('.beeplauf'), /Stufe\s*1.*Bahn 3 von 7.*8,5 km\/h/s); if (bild) await t.bild(bild + '/wk_beep_lauf.png');
+    if (stopp) {
+      // Ab dem langen Startton: nach 72/8,5 = 8,471 s und 16,941 s die ersten beiden Bahnen; davor zählt die Stimme im Sekundentakt
+      const e = einsaetze(stopp()), bahn = 72 / 8.5, start = e.find(x => [1, 2].every(n => e.some(y => Math.abs(y - x - n * bahn) <= .2)));
+      assert.ok(start != null, 'Startton, erste und zweite Bahn im Abstand von 8,47 s: ' + e.map(x => x.toFixed(2)));
+      for (const n of [3, 2, 1]) assert.ok(e.some(y => Math.abs(y - start + n) <= .2), `„${n}“ vor dem Start`);
+    }
+    await t.tipp('.beepblatt [data-stopp]'); assert.match(await t.sichtbar('.gross-zahl'), /Stufe 1, Bahn 1/); if (bild) await t.bild(bild + '/wk_beep_ende.png');
+    await t.tipp('.beepblatt [data-ein]'); assert.equal(await t.js('return JSON.parse(localStorage.getItem("gym.daten.training")).tests.at(-1).name'), 'Beep-Test');
+    assert.deepEqual(await t.fehler(), []);
+  } finally { await t.zu(); box?.zu(); }
+});
+
+test('WebKit: Ansagen beim Lauf und in der Pause, App-Wechsel, Modus „Bildschirm aus“', { skip: !VERFUEGBAR, timeout: 100e3 }, async () => {
+  const box = lautsprecher(), t = await starte();
+  // WebKitGTK kennt die Audio-Sitzung des iPhones nicht: mitschreiben, was die App dort einstellen würde
+  const sitzung = 'window.__art = []; Object.defineProperty(navigator, "audioSession", { configurable: true, value: { set type(v) { __art.push(v); }, get type() { return __art.at(-1) ?? "auto"; } } })';
+  const weg = v => t.js('window.__weg = arguments[0]; Object.defineProperty(document, "hidden", { configurable: true, get: () => window.__weg }); document.dispatchEvent(new Event("visibilitychange"))', v);
+  const tag = e => { const d = daten(); d.daten.plan.tage = [{ id: TAG, einheit: e }]; return d; };
+  try {
+    for (const schloss of [false, true]) {
+      const d = tag('intervalle'); d.geraet.ansagenSchloss = schloss;
+      await t.fahre(d); await t.js(sitzung); await lade(t);
+      await t.tipp('#leiste [data-wert=heute]'); await t.tipp('[data-akt=los]'); await t.tipp('[data-akt=ehAufEnde]');
+      if (bild) await t.bild(bild + `/wk_lauf_vor${schloss ? '_schloss' : ''}.png`);
+      await t.tipp('[data-akt=ehUhr]'); const x = await bisTon(t);
+      assert.deepEqual([x.titel, x.schloss, x.fehlt], ['4×4-Intervalle', schloss, false]);
+      assert.equal(await t.js('return __art.at(-1)'), schloss ? 'playback' : 'ambient');
+      await t.tipp('[data-akt=ehUhrVor]'); const v = await bisTon(t); assert.ok(v.stelle >= 9.5 && v.stelle < 14, 'Uhr übersprungen, Ton auch: ' + v.stelle);
+      // App-Wechsel: iOS hält den Ton an (nur „Mit Musik“), die Uhr läuft weiter
+      await weg(true); if (!schloss) await t.js('__ton.halte()'); await t.warte(3000); await weg(false); await t.warte(600);
+      const z = await bisTon(t), rest = await t.sichtbar('.uhrzahl');
+      const m = /(\d+):(\d\d)/.exec(rest), sek = 250 - (Number(m[1]) * 60 + Number(m[2]));
+      assert.ok(Math.abs(z.stelle - sek) <= 1.2, `nach der Rückkehr an der Stelle der Uhr: Ton ${z.stelle.toFixed(1)}, Uhr ${sek}`);
+      if (bild && !schloss) await t.bild(bild + '/wk_lauf.png');
+      await t.tipp('[data-akt=ehUhrEnde]'); assert.equal(await spur(t), null);
+      assert.deepEqual(await t.fehler(), []);
+    }
+    const d = tag('push'); d.geraet.ansagenSchloss = true;
+    await t.fahre(d); await t.js(sitzung); await lade(t);
+    await t.tipp('#leiste [data-wert=heute]'); await t.tipp('[data-akt=los]'); await t.tipp('[data-akt=ehAufEnde]'); await t.tipp('[data-akt=ehSatzFertig]');
+    const p = await bisTon(t); assert.deepEqual([p.titel, p.schloss], ['Pause', false]);
+    assert.equal(await t.js('return __art.at(-1)'), 'ambient', 'im Krafttraining läuft die Musik weiter');
+    if (bild) await t.bild(bild + '/wk_pause.png');
+    await t.fahre(daten()); await t.tipp('#leiste [data-wert=heute]'); await t.tipp('[data-akt=einstellungen]'); if (bild) await t.bild(bild + '/wk_einstellungen.png');
+    await t.tipp('[data-anstest]');
+    assert.deepEqual(await t.fehler(), []);
+  } finally { await t.zu(); box?.zu(); }
 });

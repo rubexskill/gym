@@ -11,6 +11,7 @@ import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
+import * as ansage from './ansage.js';
 import * as S from './stand.js';
 
 const TOKEN_SEITE = 'https://github.com/settings/personal-access-tokens/new?name=Gym-App&description=Gym-App+auf+iPhone+und+iPad&target_name=rubexskill&expires_in=365&contents=write';
@@ -55,6 +56,7 @@ aktionen.einstellungen = () => {
           <div class="gzl"><span class="links">Wochenziel für die Serie<small>Hockey und Läufe zählen mit</small></span>${zaehler('streakZiel', S.wochenZiel(), 1, 7)}</div>
           <label class="gzl"><span class="links">Ton am Ende der Pause</span><input class="schalter" type="checkbox" role="switch" name="ton" ${geraet.hole('ton') === false ? '' : 'checked'}></label>
           <label class="gzl"><span class="links">Übungen im Training bewegen<small>Aus spart Akku</small></span><input class="schalter" type="checkbox" role="switch" name="drei" ${geraet.hole('kein3d') ? '' : 'checked'}></label></div>
+        <h3>Ansagen im Ohr</h3>${ansagen()}
         <h3>Claude-App</h3><div class="gruppe"><label class="zfeld"><span>Trainer-Chat-Link</span><input name="chatLink" type="url" inputmode="url" placeholder="https://claude.ai/chat/…" value="${geraet.hole('chatLink', '')}" autocomplete="off" autocapitalize="off"></label></div>
         <p class="hinweis">Für „Live reden“: ein eigener Chat bei Claude. Die Adresse aus Safari kopieren (claude.ai/chat/…), nicht „Teilen“.</p>
         <p class="hinweis mitte">Gym · Version ${VERSION}<br><small>${masseText()}</small></p>`;
@@ -87,10 +89,13 @@ aktionen.einstellungen = () => {
     if (h('[data-raus]')) { geraet.setze('token', null); offen.neu(); gleicheAlles(); }
     if (h('[data-gymweg]')) { geraet.setze('tresor', null); offen.neu(); }
     if (h('[data-gesweg]')) { geraet.setze('tresorGesundheit', null); ersetze('athlytic', kopie(LEER.athlytic)); geraet.setze('dashSha', { ...geraet.hole('dashSha', {}), gesundheit: null }); offen.neu(); }
+    const w = h('[data-ans]'); if (w) { const [k, v] = w.dataset.ans.split(':'); geraet.setze(k, k === 'ansagenLaut' ? v : v === 'ja' ? true : null); offen.neu(); }
+    if (h('[data-anstest]')) { ansage.freischalten(); ansage.sage(['test_ton'], { schloss: ansage.einst().schloss }); }
     const z = h('[data-z]'); if (z) { S.setzePlan({ regeln: { ...S.plan().regeln, [z.dataset.z]: z.dataset.z === 'ausdauer' && z.dataset.w < 0 ? null : Number(z.dataset.w) } }, false); offen.neu(); }
   });
   el.addEventListener('change', e => {
     if (e.target.name === 'ton') geraet.setze('ton', e.target.checked ? null : false);
+    if (e.target.name === 'ansagen') { geraet.setze('ansagen', e.target.checked ? null : false); if (!e.target.checked) ansage.stoppe(); offen.neu(); }
     if (e.target.name === 'drei') geraet.setze('kein3d', e.target.checked ? null : true);
     if (e.target.name === 'chatLink') { let v = e.target.value.trim(); if (v.startsWith('claude.ai/')) v = 'https://' + v;
       if (v && /^https:\/\/claude\.ai\/share\//.test(v)) return meldung('Das ist ein geteilter Link, darin kann man nicht schreiben. Nimm die Adresse claude.ai/chat/…', null, 7000);
@@ -98,6 +103,16 @@ aktionen.einstellungen = () => {
       geraet.setze('chatLink', v || null); geraet.setze('projekt', null); meldung('Gemerkt'); }
   });
 };
+const wahl = (schluessel, ist, liste) => html`<div class="auswahl">${liste.map(([v, t]) => html`<button type="button" data-ans="${schluessel}:${v}" aria-pressed="${v === ist ? 'true' : 'false'}">${t}</button>`)}</div>`;
+function ansagen() {
+  const e = ansage.einst();
+  return html`<div class="gruppe"><label class="gzl"><span class="links">Ansagen<small>Stimme und Piepe beim Laufen, Beep-Test und in den Pausen</small></span><input class="schalter" type="checkbox" role="switch" name="ansagen" ${e.an ? 'checked' : ''}></label></div>
+    ${e.an ? html`<p class="hinweis">Wie viel soll sie sagen?</p>${wahl('ansagenMehr', e.mehr ? 'ja' : 'nein', [['nein', 'Wenig'], ['ja', 'Mehr']])}
+      <p class="hinweis">Lautstärke der Stimme</p>${wahl('ansagenLaut', e.laut, [['leise', 'Leise'], ['mittel', 'Mittel'], ['laut', 'Laut']])}
+      <p class="hinweis">Beim Laufen und beim Beep-Test</p>${wahl('ansagenSchloss', e.schloss ? 'ja' : 'nein', [['nein', 'Musik läuft mit'], ['ja', 'Bildschirm aus']])}
+      <p class="hinweis">${e.schloss ? 'Du kannst das iPhone sperren und einstecken. Dafür pausiert deine Musik, das lässt iOS einer Web-App nicht anders. Im Krafttraining läuft die Musik trotzdem weiter.' : 'Die Ansagen kommen über deine Musik. Leiser drehen kann eine Web-App die Musik nicht. Der Bildschirm bleibt an: Sperren, App-Wechsel oder der Stumm-Schalter machen die Ansagen stumm.'}</p>
+      <div class="gruppe"><button type="button" class="gzl tat" data-anstest>Ton testen</button></div>` : ''}`;
+}
 /** Adresse für den Kurzbefehl. Enthält Schlüssel, deshalb nur kopieren, nie anzeigen. */
 export const kurzbefehlAdresse = () => new URL('kurzbefehl.html', location.href.split(/[?#]/)[0]).href + '#' + btoa(JSON.stringify({ t: schluessel(), s: tresor(), r: zentrale(), z: zweig() })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '~';
 const SUCHEN = [['Herzfrequenz', 'letzte 2 Tage', 'Gruppieren nach: Minute'], ['Geh- + Laufstrecke', 'letzte 2 Tage', 'Gruppieren nach: Minute'], ['VO₂max (heißt auch „Cardiofitness“)', 'letzte 30 Tage', ''], ['Gewicht', 'letzte 30 Tage', '']];

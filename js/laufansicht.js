@@ -8,6 +8,7 @@ import { tempoText, zoneText } from './puls.js';
 import { bestwerte, belastung, beepReihe, tempoBeiPuls, spiele } from './laeufe.js';
 import { prognose } from './zielrechnung.js';
 import { istBeep } from './werte.js';
+import { beepKnopf } from './beeptest.js';
 import { kg } from './logik.js';
 import { kurzesDatum, langesDatum, datumVon, MONATE, montag } from './zeit.js';
 import * as S from './stand.js';
@@ -84,7 +85,7 @@ Object.assign(DETAILS, {
   tempo: () => ({ titel: 'Tempo bei gleichem Puls', inhalt: () => { const t = tempoBeiPuls(S.laeufe());
     return html`<p class="fliess">So schnell wärst du in jedem lockeren Lauf bei Puls ${t.puls ?? '…'} gewesen. Fällt die Linie, wirst du ausdauernder.</p>${t.punkte.length > 1 ? verlaufDiagramm(t.punkte, { einheit: '/km', format: v => tempoText(v * 60) }) : html`<p class="hinweis">Ab zwei lockeren Läufen von 15 Minuten mit Puls und Strecke siehst du hier den Verlauf.</p>${WIE()}`}`; } }),
   beepweg: () => ({ titel: 'Weg zum Beep-Test', inhalt: () => { const w = beepWeg(), ziel = w.z?.ziel;
-    const knopf = html`<div class="gruppe">${w.z ? html`<button class="gzl tat" data-akt="zielZeigen" data-id="${w.z.id}">${ziel == null ? 'Ziel setzen' : 'Zum Ziel'}</button>` : html`<button class="gzl tat" data-akt="zielNeu">Ziel setzen</button>`}</div>`;
+    const knopf = html`<div class="gruppe">${beepKnopf()}${w.z ? html`<button class="gzl tat" data-akt="zielZeigen" data-id="${w.z.id}">${ziel == null ? 'Ziel setzen' : 'Zum Ziel'}</button>` : html`<button class="gzl tat" data-akt="zielNeu">Ziel setzen</button>`}</div>`;
     if (w.jetzt == null) return html`<p class="fliess">Für die Prognose braucht die App lockere Läufe von mindestens 12 Minuten mit Puls und Strecke, oder einen echten Beep-Test.</p>${knopf}${WIE()}`;
     return html`<div class="gross-zahl"><b>Level ${kg(w.jetzt)}</b><p>${beepKurz(w)}</p></div>
       ${gruppe([zeile('Ziel', w.z?.bis ? `bis ${kurzesDatum(w.z.bis)}` : null, ziel != null ? `Level ${kg(ziel)}` : 'offen'), ...(ziel != null && w.jetzt < ziel ? [zeile('Noch', null, `${kg(Math.round((ziel - w.jetzt) * 10) / 10)} Level`)] : []), ...(w.p.ziel && w.jetzt < ziel ? [zeile('Geschafft etwa', null, langesDatum(datumVon(w.p.ziel)).replace(/^\w+, /, ''))] : [])])}

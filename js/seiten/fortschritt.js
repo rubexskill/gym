@@ -17,6 +17,7 @@ import { datumVon, plusTage, montag, kurzesDatum, tageBis, MONATE } from '../zei
 import { tresor } from '../tresor.js';
 import { POSITIONEN } from '../profil.js';
 import { laeufeKarte } from '../laufansicht.js';
+import { beepKnopf } from '../beeptest.js';
 import * as S from '../stand.js';
 
 const messe = z => messungen(z, { tests: S.training().tests, einheiten: S.einheiten() });
@@ -125,7 +126,7 @@ aktionen.zielZeigen = b0 => {
     return html`${z.art === 'muskeln' ? muskelTeil() : z.art === 'dunk' ? dunkTeil(z, m) : ''}${p ? html`<div class="prognose"><small>Wenn du dranbleibst</small><b class="ziffern">${wert(z, p.amEnde)}</b><span>am ${kurzesDatum(p.endeAm)}${z.ziel != null && p.ziel ? ` · Ziel erreicht etwa ${tageBis(p.ziel, S.heute()) <= 0 ? 'jetzt' : 'im ' + MONATE[datumVon(p.ziel).getMonth()]}` : ''}</span></div>
       ${verlaufDiagramm(m.length ? m : [{ datum: z.seit ?? S.heute(), wert: z.start }], { einheit: z.einheit, prognose: p.bis, ziel: z.ziel })}
       <p class="hinweis">${p.sicher ? 'Gerechnet aus deinem eigenen Trend. Am Anfang geht es schneller, später langsamer.' : 'Noch zu wenige Messungen. Das ist ein üblicher Verlauf, kein Versprechen.'}</p>` : z.art === 'muskeln' ? '' : html`<p class="hinweis">Miss einmal, dann rechnet die App eine Prognose.</p>`}
-      ${z.uebung || z.art === 'muskeln' ? '' : html`<div class="gruppe"><button class="gzl tat" data-test>${nt && nt <= S.heute() ? 'Jetzt testen und eintragen' : `Wert eintragen (nächster Test ${kurzesDatum(nt)})`}</button></div><p class="hinweis">${a.testText}</p>`}
+      ${z.uebung || z.art === 'muskeln' ? '' : html`<div class="gruppe">${z.art === 'beep' ? beepKnopf() : ''}<button class="gzl tat" data-test>${nt && nt <= S.heute() ? 'Jetzt testen und eintragen' : `Wert eintragen (nächster Test ${kurzesDatum(nt)})`}</button></div><p class="hinweis">${a.testText}</p>`}
       ${z.uebung ? '' : html`<div class="gruppe"><button class="gzl tat" data-aendern>Ziel und Termin ändern</button></div>`}
       ${weg?.phasen?.length ? html`<h3>Dein Weg</h3><div class="phasen">${weg.phasen.map((f, i) => html`<div class="${ph && i === ph.nr ? 'jetzt' : ph && i < ph.nr ? 'vorbei' : ''}"><span class="nr">${i + 1}</span><div><b>${f.name}</b><small>${f.wochen} ${f.wochen === 1 ? 'Woche' : 'Wochen'}${ph && i === ph.nr ? ` · du bist in Woche ${ph.woche}` : ''}</small><p>${f.text}</p>${f.uebungen?.length ? html`<p class="chips">${f.uebungen.map(x => html`<button data-ue="${x}">${uebung(x).name}</button>`)}</p>` : ''}</div></div>`)}</div>
         ${weg.von === 'app' ? html`<p class="hinweis">Standardplan. Claude recherchiert dazu und passt ihn an dich an, sobald der Auftrag läuft.</p>` : ''}

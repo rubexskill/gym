@@ -16,6 +16,8 @@ import { zeigeUebung, waehleUebung, farben, hockeyFarben, hockeyLegende } from '
 import { fuersHockey } from './hockey.js';
 import { tag } from './zeit.js';
 import { abschnitte, stelle, beginn, laenge, ART } from './intervall.js';
+import { planIntervalle, planPause, satzTeile, anzahl } from './spur.js';
+import * as ansage from './ansage.js';
 import * as S from './stand.js';
 
 const el = $('#einheit');
@@ -36,6 +38,7 @@ function baue(x, erste) {
 }
 export function starte(e, { kurz = false } = {}) {
   if (t) return oeffne();
+  ansage.freischalten();
   const plan = S.uebungenVon(e), muster = new Set();
   t = {
     id: neueId(), datum: tag(), beginn: new Date().toISOString(), einheit: e.id, name: e.name, kurz, entlastung: S.istEntlastung(),
@@ -67,7 +70,7 @@ function weiter(i, satz) {
 function satzFertig() {
   const i = t.ort, x = da(), n = offenIn(x), s = x.saetze[n];
   if (!s) return;
-  s.fertig = true; ton('an'); vibriere(10);
+  s.fertig = true; ton('an'); vibriere(10); ansage.freischalten();
   const w = weiter(i, s);
   t.pause = w.pause ? { bis: Date.now() + w.pause * 1000, dauer: w.pause, von: [i, n] } : { bis: 0, dauer: 0, von: [i, n], fertig: true };
   if (s.art === 'w' && !w.pause) t.pause = null;
@@ -75,6 +78,7 @@ function satzFertig() {
   // Ohne Pause (Supersatz) gleich weiter, die Frage „Wie war’s?“ steht trotzdem kurz da
   if (!w.pause && !w.alles) t.pause = null;
   sichere(); zeichne(); figurWechsel();
+  if (!t.pause && !w.alles) pausenTon({ i, sofort: true });
 }
 function gefuehl(g) {
   const [i, n] = t.pause?.von ?? [], x = t.uebungen[i], s = x?.saetze[n];
@@ -113,7 +117,41 @@ function ton(art) {
   } catch { /* kein Ton */ }
 }
 async function wachBleiben() { try { if (t && !wach && !document.hidden) { wach = await navigator.wakeLock?.request('screen'); wach?.addEventListener('release', () => { wach = null; }); } } catch { /* geht nicht überall */ } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && t) { tick(); if (!el.hidden) wachBleiben(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !t) return;
+  tick(); if (!el.hidden) wachBleiben();
+  // Zurück aus einer anderen App: Die Ansagen an der richtigen Stelle weiterlaufen lassen
+  if (t.uhr && t.uhr.halt == null && !ansage.laeuft()) { const st = uhrStand(); if (ansage.geladen()) ansage.weiter(st?.sek); else uhrTon(); }
+  else if (t.pause && !t.pause.fertig && !ansage.laeuft() && ansage.geladen()) ansage.weiter(t.pause.dauer - (t.pause.bis - Date.now()) / 1000);
+});
+
+// ── Sprach-Trainer ────────────────────────────────────────
+let pauseSagt = null;     // wofür gerade eine Spur läuft
+/** Ansagen zur Pause: noch 10 Sekunden, nächster Satz, nächste Übung. Bei jeder Änderung neu. */
+function pausenTon({ i = t?.pause?.von?.[0], sofort = false } = {}) {
+  const e = ansage.einst(), p = sofort ? null : t?.pause, x = t?.uebungen[i], y = t && da(), k = y ? offenIn(y) : -1, s = y?.saetze[k];
+  if (!e.an || t.uhr || !x || !s || istLauf(uebung(x.uebung))) return;
+  const u = uebung(y.uebung), neu = y !== x && !x.saetze.some(z => !z.fertig) ? `u_${y.uebung}` : null;
+  const naechster = istLauf(u) ? null : satzTeile({ id: y.uebung, art: u.art, kg: s.kg, wdh: s.wdh, einseitig: u.einseitig });
+  const was = JSON.stringify([p?.bis ?? 0, naechster, neu, k]);
+  if (was === pauseSagt) return;
+  pauseSagt = was;
+  const dauer = p?.bis ? p.dauer : 0, von = dauer ? klemme(dauer - (p.bis - Date.now()) / 1000, 0, dauer) : 0;
+  const plan = planPause({ dauer, naechster, neueUebung: neu, letzter: y.saetze.slice(k + 1).every(z => z.fertig), mehr: e.mehr });
+  // Im Krafttraining immer über die Musik: Sie soll nicht nach jedem Satz stehen bleiben
+  ansage.spiele(plan, { von, titel: 'Pause', schloss: false });
+}
+function tonAus() { pauseSagt = null; ansage.stoppe(); }
+/** Spur zum Lauf ab der jetzigen Stelle der Uhr. */
+function uhrTon() {
+  const st = uhrStand(), e = ansage.einst();
+  if (!st || st.vorbei || !e.an || t.uhr.halt != null) return;
+  const von = st.sek < 1.5 ? 0 : st.sek;
+  ansage.spiele(planIntervalle(st.l, { mehr: e.mehr }), { von, titel: st.u.name, fern: { play: () => t?.uhr?.halt != null && aktionen.ehUhrHalt(), pause: () => t?.uhr && t.uhr.halt == null && aktionen.ehUhrHalt() },
+    // Gesperrt und von außen angehalten (Anruf, Kopfhörer raus): Uhr auch anhalten. „Mit Musik“ läuft die Uhr weiter.
+    beiPause: () => { if (t?.uhr && t.uhr.halt == null && ansage.mitSchloss()) { t.uhr.halt = uhrStand()?.sek ?? 0; sichere(); zeichne(); } } })
+    .then(l => { if (l && von === 0 && t?.uhr && t.uhr.halt == null) { t.uhr.start = Date.now() - ansage.stelle() * 1000; sichere(); } });
+}
 
 // ── Pausen-Uhr ────────────────────────────────────────────
 const uhrText = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -126,7 +164,7 @@ function tick() {
   const p = t.pause;
   if (!p || p.fertig) return;
   const rest = Math.ceil((p.bis - Date.now()) / 1000);
-  if (rest <= 0) { p.fertig = true; ton('los'); vibriere([60, 60, 60]); sichere(); zeichne(); return; }
+  if (rest <= 0) { p.fertig = true; if (!ansage.laeuft()) ton('los'); vibriere([60, 60, 60]); sichere(); zeichne(); return; }
   for (const e of $$('.pausenzahl')) if (e.textContent !== uhrText(rest)) e.textContent = uhrText(rest);
   const k = $('.pausenring circle:last-of-type', el); if (k) { const u = 2 * Math.PI * 52; k.style.strokeDasharray = `${u * klemme((p.bis - Date.now()) / 1000 / p.dauer, 0, 1)} ${u}`; }
 }
@@ -190,6 +228,7 @@ function zeichne() {
     // Den Namen ganz zeigen oder ganz wegschieben, nie halb abschneiden
     const da = d.offsetTop - f.offsetTop, name = d.parentElement.offsetTop - f.offsetTop, z = Math.max(0, da - (f.clientHeight - d.offsetHeight) / 2);
     f.scrollTo({ top: z >= name ? z : da + d.offsetHeight + 8 <= f.clientHeight ? 0 : name, behavior: 'smooth' }); }); }
+  if (t.pause && !t.pause.fertig) pausenTon(); else if (!t.pause && pauseSagt && !t.uhr) { if (JSON.parse(pauseSagt)[0]) tonAus(); else pauseSagt = null; }
   if (t.uhr) zeichneUhr(); else if (t.pause) zeichnePause(alles); else if (alles || !s) zeige($('.eh-fuss', el), html`<div class="eh-ende"><button class="knopf zweit" data-akt="ehSatzDazu">${istLauf(u) ? 'Noch eine Runde' : 'Noch ein Satz'}</button>${alles ? html`<button class="knopf gruen" data-akt="ehFertig">Training beenden</button>` : html`<button class="knopf gruen" data-akt="ehNaechste">Nächste Übung</button>`}</div>`);
   else zeichneSatz(x, u, s, n);
   tick();
@@ -202,8 +241,8 @@ function uhrStand() {
   const u = uebung(x.uebung), l = abschnitte(u, x.saetze.map(s => s.wdh), x.pause, { ab: t.uhr.ab }), sek = t.uhr.halt ?? (Date.now() - t.uhr.start) / 1000;
   return { ...stelle(l, sek), ort: i, x, u, l, sek };
 }
-function uhrStart() { const x = da(); t.pause = null; t.uhr = { id: x.id, start: Date.now(), halt: null, ab: Math.max(0, offenIn(x)), i: 0 }; ton('an'); clearTimeout(ruhe); sicht?.laufe(false); wachBleiben(); sichere(); zeichne(); }
-function uhrSpring(sek) { const h = t.uhr; if (h.halt != null) h.halt = sek; else h.start = Date.now() - sek * 1000; uhrTick(); if (t?.uhr) zeichne(); }
+function uhrStart() { const x = da(); t.pause = null; t.uhr = { id: x.id, start: Date.now(), halt: null, ab: Math.max(0, offenIn(x)), i: 0 }; pauseSagt = null; ton('an'); ansage.freischalten(); clearTimeout(ruhe); sicht?.laufe(false); wachBleiben(); sichere(); zeichne(); uhrTon(); }
+function uhrSpring(sek) { const h = t.uhr; if (h.halt != null) h.halt = sek; else h.start = Date.now() - sek * 1000; if (ansage.geladen()) { ansage.weiter(sek).then(() => { if (t?.uhr?.halt != null) ansage.halte(); }); } uhrTick(); if (t?.uhr) zeichne(); }
 function uhrAus() {
   const st = uhrStand(); t.uhr = null;
   if (st) { const letzte = st.x.saetze.findLastIndex(s => s.fertig); t.ort = st.ort; if (letzte >= 0) t.pause = { bis: 0, dauer: 0, von: [st.ort, letzte], fertig: true }; }
@@ -215,10 +254,10 @@ function uhrTick() {
   if (!st) { t.uhr = null; sichere(); return zeichne(); }
   let neu = false;
   for (const r of st.runden) if (!st.x.saetze[r].fertig) { st.x.saetze[r].fertig = true; neu = true; }
-  if (st.vorbei) { ton('los'); vibriere([60, 60, 60]); return uhrAus(); }
-  if (st.i !== t.uhr.i) { if (st.i > t.uhr.i) ton(st.x && st.l[st.i].art === 'schnell' ? 'los' : st.l[st.i].art === 'bereit' ? 'tick' : 'ruhe'); t.uhr.i = st.i; neu = true; }
+  if (st.vorbei) { if (!ansage.laeuft()) ton('los'); vibriere([60, 60, 60]); return uhrAus(); }
+  if (st.i !== t.uhr.i) { if (st.i > t.uhr.i && !ansage.laeuft()) ton(st.x && st.l[st.i].art === 'schnell' ? 'los' : st.l[st.i].art === 'bereit' ? 'tick' : 'ruhe'); t.uhr.i = st.i; neu = true; }
   const rest = Math.ceil(st.rest);
-  if (rest !== letzterTick && t.uhr.halt == null) { letzterTick = rest; if (rest <= 3 && st.l[st.i].s > 8) ton('tick'); }
+  if (rest !== letzterTick && t.uhr.halt == null) { letzterTick = rest; if (rest <= 3 && st.l[st.i].s > 8 && !ansage.laeuft()) ton('tick'); }
   if (neu) { sichere(); zeichne(); return; }
   for (const e of $$('.uhrzahl', el)) if (e.textContent !== uhrText(rest)) e.textContent = uhrText(rest);
   const k = $('.uhrring circle:last-of-type', el); if (k) { const um = 2 * Math.PI * 52; k.style.strokeDasharray = `${um * klemme(st.rest / st.l[st.i].s, 0, 1)} ${um}`; }
@@ -234,7 +273,12 @@ function zeichneLauf(x, u, s) {
   const v = vorgabe(S.zonen(), { uebung: x.uebung, ...x.soll });
   zeige($('.eh-fuss', el), html`${v ? html`<p class="laufziel ziffern">${v}</p>` : ''}${u.hart ? '' : html`<div class="regler2 eins">${regler('wdh', 'Zeit', uhrText(s.wdh), 'Minuten')}</div>`}
     <button class="knopf gruen riesig" data-akt="ehUhr">${ICON.uhr}${u.hart ? 'Intervall-Uhr starten' : 'Uhr starten'}</button><button class="textknopf mitte" data-akt="ehGelaufen">Schon gelaufen, nur eintragen</button>
-    <p class="hinweis mitte">${u.hart ? 'Piept bei jedem Wechsel. ' : ''}Lass den Bildschirm dabei an, sonst bleibt der Ton stumm.</p>`);
+    <p class="hinweis mitte">${lauftext(u)}</p><button class="textknopf mitte" data-akt="watchZonen">Puls-Warnung auf der Apple Watch einstellen</button>`);
+}
+function lauftext(u) {
+  const e = ansage.einst();
+  if (!e.an) return `${u.hart ? 'Piept bei jedem Wechsel. ' : ''}Lass den Bildschirm dabei an, sonst bleibt der Ton stumm.`;
+  return e.schloss ? 'Die Stimme sagt jeden Wechsel an. Du kannst das iPhone sperren, deine Musik pausiert dabei.' : 'Die Stimme sagt jeden Wechsel an, deine Musik läuft weiter. Bildschirm anlassen und Stumm-Schalter aus.';
 }
 const regler = (feld, name, wert, einheit) => html`<div class="regler"><button data-akt="ehMinus" data-halten="ehMinus" data-feld="${feld}" aria-label="${name} weniger">${ICON.minus}</button><button class="rwert" data-akt="ehTippen" data-feld="${feld}"><b class="ziffern">${wert}</b><small>${einheit}</small></button><button data-akt="ehPlus" data-halten="ehPlus" data-feld="${feld}" aria-label="${name} mehr">${ICON.plus}</button></div>`;
 function zeichneSatz(x, u, s, n) {
@@ -282,6 +326,8 @@ async function figurWechsel() {
     ruhe = setTimeout(() => { if (sichtFuer !== was || !sicht) return; buehne.classList.add('drei'); sicht.laufe(true); ruhe = setTimeout(() => sicht?.laufe(false), 12e3); }, nurFeld ? 0 : 450);
   } catch { sichtLaedt = false; }
 }
+// Nach einem Neuladen mitten im Lauf darf erst ein Tipp wieder Ton starten
+el.addEventListener('click', () => { if (t?.uhr && t.uhr.halt == null && !ansage.geladen() && ansage.einst().an) { ansage.freischalten(); uhrTon(); } }, true);
 el.addEventListener('click', e => { if (e.target.closest('.eh-3d') && sicht) { clearTimeout(ruhe); sicht.laufe(!sicht.laeuft); } });
 
 // ── Aktionen ──────────────────────────────────────────────
@@ -290,7 +336,7 @@ Object.assign(aktionen, {
   ehSatzFertig: satzFertig,
   ehGefuehl: b => gefuehl(b.dataset.g),
   ehPlus: b => schritt(b.dataset.feld, 1), ehMinus: b => schritt(b.dataset.feld, -1),
-  ehPlus30: () => { t.pause.bis += 30e3; t.pause.dauer += 30; sichere(); tick(); },
+  ehPlus30: () => { t.pause.bis += 30e3; t.pause.dauer += 30; sichere(); tick(); pausenTon(); },
   ehPauseWeg: () => { t.pause = null; t.hinweis = ''; if (offenIn(da()) < 0) t.ort = weiter(t.ort, {}).ort; sichere(); zeichne(); figurWechsel(); },
   ehOrt: b => { t.ort = Number(b.dataset.i); if (t.pause?.fertig) t.pause = null; sichere(); zeichne(); figurWechsel(); $('.eh-inhalt', el).scrollTop = 0; },
   ehNaechste: () => { t.ort = weiter(t.ort, {}).ort; sichere(); zeichne(); figurWechsel(); },
@@ -308,14 +354,14 @@ Object.assign(aktionen, {
   ehUebersicht: uebersicht,
   ehStoppuhr: stoppuhr,
   ehUhr: uhrStart,
-  ehUhrHalt: () => { const h = t.uhr, st = uhrStand(); if (!st) return; if (h.halt != null) { h.start = Date.now() - h.halt * 1000; h.halt = null; ton('an'); wachBleiben(); } else h.halt = st.sek; sichere(); zeichne(); },
+  ehUhrHalt: () => { const h = t.uhr, st = uhrStand(); if (!st) return; if (h.halt != null) { h.start = Date.now() - h.halt * 1000; const bei = h.halt; h.halt = null; ton('an'); wachBleiben(); if (ansage.geladen()) ansage.weiter(bei); else uhrTon(); } else { h.halt = st.sek; ansage.halte(); } sichere(); zeichne(); },
   ehUhrVor: () => { const st = uhrStand(); if (st) uhrSpring(beginn(st.l, st.i + 1)); },
   ehUhrEnde: () => {
     const st = uhrStand(); if (!st) return;
     // Angefangene Runde: ab einer Minute zählt, was gelaufen ist
     const a = st.l[st.i], weg = st.sek - beginn(st.l, st.l.findIndex(y => y.runde === a?.runde && y.art !== 'bereit' && y.art !== 'pause'));
     if (a && a.art !== 'pause' && a.art !== 'bereit' && weg >= 60 && !st.x.saetze[a.runde].fertig) Object.assign(st.x.saetze[a.runde], { wdh: Math.round(weg), fertig: true });
-    uhrAus();
+    tonAus(); uhrAus();
   },
   ehGelaufen: () => { const x = da(); for (const s of x.saetze) s.fertig = true; t.pause = { bis: 0, dauer: 0, von: [t.ort, x.saetze.length - 1], fertig: true }; vibriere(10); sichere(); zeichne(); },
   ehMenue(b) {
@@ -334,7 +380,7 @@ Object.assign(aktionen, {
 });
 for (const [n, r] of [['ehPlus', 1], ['ehMinus', -1]]) gehalten[n] = b => { const f = b.dataset.feld; schritt(f, r); const i = setInterval(() => schritt(f, r), 130), aus = () => clearInterval(i); addEventListener('pointerup', aus, { once: true }); addEventListener('pointercancel', aus, { once: true }); };
 
-function verwirf() { t = null; sichere(); schliesse(); wach?.release?.(); }
+function verwirf() { t = null; tonAus(); sichere(); schliesse(); wach?.release?.(); }
 function kuerzer() {
   const fest = t.uebungen.filter(x => x.saetze.some(s => s.fertig)), offen = t.uebungen.filter(x => !fest.includes(x));
   const k = kuerze(offen.map(x => ({ id: x.id, uebung: x.uebung, wdh: x.wdh, pause: x.pause, saetze: x.saetze.filter(s => s.art !== 'w').length })), Math.max(12, 30 - fest.length * 8));
@@ -410,8 +456,16 @@ function fertig() {
   if (e.min > 240) e.min = Math.round(satzZahl(e) * 3.2);     // App über Nacht offen gelassen
   const rek = rekorde(hole('training').einheiten, e);
   speichere('training', 'einheiten', e);
+  zusammenfassung(e, rek);
   t = null; sichere(); wach?.release?.(); schliesse();
   zeigeEinheit(e, rek);
+}
+/** Kurz ins Ohr, wenn Kraft dabei war (beim Lauf sagt es schon die Spur): Zeit, Sätze, vielleicht ein Bestwert. */
+function zusammenfassung(e, rek) {
+  const a = ansage.einst();
+  pauseSagt = null;
+  if (!a.an || istAusdauer(e)) return;
+  ansage.sage([...anzahl(e.min, 'minute', 'min'), ...anzahl(satzZahl(e), 'satz1', 'saetze', 'ein'), ...(a.mehr && rek.length ? ['bestwert'] : [])]);
 }
 /** Zusammenfassung einer Einheit, frisch beendet oder aus dem Kalender. */
 export function zeigeEinheit(e, rek = null) {

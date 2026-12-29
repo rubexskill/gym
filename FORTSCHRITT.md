@@ -1,6 +1,40 @@
 # Fortschritt Gym-App
 
-Version 10. Bauauftrag (v1), Feedback v2, v3, v4 (Punkte 1 bis 3) und v5 (alle Punkte), die Politur aus der Nacht und die bekannten Fehler aus `politur-2.md` sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+Version 11. Bauauftrag (v1), Feedback v2 bis v6 und die Politur sind umgesetzt. Getestet im Browser mit iPhone- und iPad-Maßen, auch ohne Netz und mit gebremstem Prozessor. **Nicht auf einem echten iPhone getestet**, das kann nur Ruben.
+
+## Version 11: Sprach-Trainer im Ohr (Feedback v6)
+
+### Das geht auf dem iPhone nicht (ehrlich)
+- **Die Musik nur kurz leiser drehen: geht nicht.** iOS gibt einer Web-App dafür keine Einstellung (im WebKit-Quelltext nachgesehen). Die Stimme kommt **über** die Musik, in voller Musiklautstärke. Darum ist die Stimme auf „Laut“ voreingestellt.
+- **Musik läuft weiter und Bildschirm aus: beides zusammen geht nicht.** Deshalb gibt es unter Zahnrad → „Ansagen im Ohr“ zwei Arten:
+  - **Musik läuft mit** (voreingestellt): Spotify läuft weiter. Der Bildschirm muss an bleiben (die App hält ihn wach). Sperren, App-Wechsel oder der Stumm-Schalter machen die Ansagen stumm.
+  - **Bildschirm aus:** läuft auch gesperrt in der Hosentasche, mit Pause/Weiter auf dem Sperrbildschirm. Dafür **pausiert deine Musik**.
+- Im **Krafttraining** läuft immer die Musik weiter (sonst stünde Spotify nach jedem Satz), also nur mit eingeschaltetem Bildschirm.
+- Mit Musik gehören die Knöpfe an den AirPods wahrscheinlich weiter Spotify, nicht der App.
+- **Live-Puls von der Uhr** bekommt eine Web-App nicht. Stattdessen Anleitung mit deinen Zonen: Puls-Warnung auf der Watch (beim Lauf und unter Pulszonen).
+
+### Das ist neu
+- **Ansagen** mit deutscher Stimme, offline in der App. Wenig oder mehr, Lautstärke, aus.
+- **Läufe und Intervalle:** Start, „noch 3 Sekunden“, „Jetzt schnell …“, „Jetzt locker traben“, Halbzeit, „Geschafft, jetzt auslaufen“, am Ende kurz die Zahlen. Pro Einheit wird eine fertige Tonspur gebaut, deshalb stimmen die Zeiten auch, wenn das Gerät die App bremst.
+- **Beep-Test** nach Léger (Start 8,5 km/h, jede Minute 0,5 km/h schneller): 20 m erklärt, Countdown, Piep je Bahn, „Stufe 6“, Stopp, Level bestätigen, als Test eintragen. Zu finden beim Ziel „Beep-Test“ und unter Läufe.
+- **Krafttraining:** „Noch 10 Sekunden“, dann „Nächster Satz: …, 80 Kilo, 8 Wiederholungen“, nach der Übung der Name der nächsten. Zum Schluss Dauer und Sätze, bei „mehr“ auch ein Satz zum Bestwert.
+
+### Geprüft
+- Zeiten nachgerechnet: Jeder Piep der Beep-Test-Spur liegt auf 5 ms richtig, über alle 21 Stufen.
+- In WebKit als Home-Bildschirm-App die **hörbare Ausgabe mitgeschnitten**: Pieptöne höchstens 0,01 s daneben, über 67 Sekunden kein Weglaufen. App-Wechsel und Überspringen: Ton und Uhr bleiben zusammen.
+- „Bildschirm aus“, Sperrbildschirm, AirPods und Spotify **lassen sich nicht nachstellen**, siehe Liste.
+- Die Stimme ist erzeugt (Piper, „Thorsten“) und **von keinem Menschen angehört**, nur mit einer Spracherkennung gegengeprüft. Einzelne Übungsnamen, vor allem englische, können seltsam klingen.
+
+### Bitte auf dem iPhone prüfen (AirPods, Spotify läuft)
+1. App ganz schließen und zweimal öffnen. Unten auf „Heute“ steht „Version 11“.
+2. Spotify an, Zahnrad → „Ansagen im Ohr“ → **Ton testen**. Hörst du die Stimme? Läuft die Musik weiter? Ist die Stimme laut genug?
+3. **Stumm-Schalter** an und nochmal testen (vermutlich still).
+4. **Krafttraining:** einen Satz abhaken, Handy hinlegen. Kommen „Noch 10 Sekunden“ und der nächste Satz? Ist der Name verständlich? Schreib mir die, die komisch klingen.
+5. **Intervall-Uhr mit Musik:** Bleibt der Bildschirm an? Kurz in eine andere App und zurück: stimmen Ansagen und Uhr wieder?
+6. **Modus „Bildschirm aus“:** Intervall-Uhr starten, sperren, einstecken. Kommen die Ansagen weiter? Gehen Pause und Weiter auf dem Sperrbildschirm und an den AirPods? Kannst du Spotify danach wieder starten?
+7. App ganz schließen, neu öffnen, wieder „Ton testen“ (bei iOS gibt es einen offenen Fehler, bei dem der Ton danach stumm bleibt).
+8. **Beep-Test:** die ersten zwei Stufen ausprobieren. Sind die Pieptöne draußen oder in der Halle laut genug?
+9. Puls-Warnung auf der Watch einmal nach der Anleitung einstellen.
 
 ## Version 10: Hockey-Animationen neu (Feedback v5, Punkt 1)
 
